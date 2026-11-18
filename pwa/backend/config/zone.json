@@ -1,0 +1,6 @@
+{
+  "name": "Ouagadougou (agglomération, approximatif)",
+  "type": "bbox",
+  "bbox": [-1.66, 12.24, -1.38, 12.50],
+  "_doc": "type = 'bbox' avec bbox = [minLon, minLat, maxLon, maxLat], ou type = 'polygon' avec coordinates = [[lon, lat], ...] (anneau extérieur, GeoJSON)."
+}

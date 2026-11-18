@@ -1,0 +1,25 @@
+# Python
+backend/.venv/
+backend/.env
+backend/data/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/dev-dist/
+frontend/public/wasm/
+frontend/.env.local
+frontend/e2e/out/
+*.tsbuildinfo
+
+# Certificats locaux
+*.pem
+*.key
+*.crt
+
+# Divers
+.DS_Store
+Thumbs.db

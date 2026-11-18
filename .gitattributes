@@ -1,6 +1,9 @@
+# Fins de ligne normalisées en LF dans le dépôt (Windows convertit à la volée).
 * text=auto eol=lf
 *.png binary
 *.jpg binary
 *.onnx binary
 *.tflite binary
+*.task binary
+*.wasm binary
 *.pbf binary
