@@ -12,6 +12,7 @@ frontend/dist/
 frontend/dev-dist/
 frontend/public/wasm/
 frontend/.env.local
+frontend/e2e/out/
 *.tsbuildinfo
 
 # Certificats locaux

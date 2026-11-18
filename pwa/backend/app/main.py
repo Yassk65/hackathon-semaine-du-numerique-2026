@@ -5,10 +5,11 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import reports
+from . import auth, reports
 from .config import Settings, load_settings
 from .db import init_db, now_ms
 from .errors import install_error_handlers
+from .ratelimit import LoginLimiter
 from .zone import load_zone
 
 
@@ -32,7 +33,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             max_age=600,
         )
 
+    app.state.login_limiter = LoginLimiter(
+        settings.login_ip_limit,
+        settings.login_ip_window_s,
+        settings.login_user_fail_limit,
+        settings.login_user_window_s,
+    )
+
     install_error_handlers(app)
+    app.include_router(auth.router)
     app.include_router(reports.router)
 
     @app.get("/api/health")

@@ -28,7 +28,7 @@ def create_agent(
         conn.execute(
             "INSERT INTO agents (id, username, display_name, password_hash, role, active, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (agent_id, username.strip(), display_name.strip(), hash_password(password), role, int(active), now_ms()),
+            (agent_id, username.strip().lower(), display_name.strip(), hash_password(password), role, int(active), now_ms()),
         )
     return agent_id
 

@@ -23,7 +23,6 @@ export default defineConfig(({ mode }) => {
         filename: "sw.ts",
         registerType: "prompt",
         injectRegister: false,
-        includeAssets: ["icons/apple-touch-icon.png"],
         manifest: {
           id: "/",
           name: "Laabal – Signaler",

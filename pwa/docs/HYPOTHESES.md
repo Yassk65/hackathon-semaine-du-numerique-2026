@@ -42,3 +42,33 @@ Choix faits sans validation préalable (règle : l'option la plus simple, notée
   `appareil_different`. Le statut reste `recu` : le tri revient au circuit Laabal.
 - Table `devices` : clé primaire composite `(id, agent_id)` car un téléphone peut être partagé.
 - Zone en JSON (pas YAML) pour éviter une dépendance.
+
+## Authentification
+
+- Login : 401 `identifiants_invalides` (identifiant inconnu ou mot de passe faux, temps de réponse
+  égalisé par un hash factice) ; 403 `agent_desactive` seulement si le mot de passe est correct.
+- Limitation de débit **en mémoire** (un seul processus uvicorn) : 30 tentatives / 5 min par IP,
+  10 échecs / 15 min par identifiant → 429 + `Retry-After`. Derrière le proxy Vite, l'IP vient de
+  `X-Forwarded-For` (uvicorn ne fait confiance qu'à 127.0.0.1).
+- Refresh token opaque (256 bits), stocké haché (SHA-256), rotation à chaque usage. Rejeu d'un jeton
+  déjà tourné **dans les 2 minutes** : nouvelle rotation (réponse perdue sur réseau instable). Au-delà :
+  vol présumé, tous les jetons de l'agent sur cet appareil sont révoqués.
+- Chaque requête authentifiée relit `agents.active` : un agent désactivé est refusé immédiatement
+  (401 `agent_desactive`), même avec un jeton d'accès encore valide. La désactivation révoque aussi
+  ses refresh tokens.
+- Déverrouillage hors ligne : PBKDF2-SHA256 calibré pour ~650 ms (min 100 000, max 5 000 000
+  itérations). Le verrouillage est un **verrou d'interface** : les jetons restent en clair dans
+  IndexedDB pour que la synchro tourne même app verrouillée. Un attaquant ayant accès aux fichiers du
+  navigateur peut les lire ; c'est la limite d'une PWA sans stockage matériel sécurisé.
+- Horloge : verrouillage et délai de 14 jours reposent sur l'horloge de l'appareil, qu'un utilisateur
+  peut reculer. Accepté pour le terrain.
+- 5 échecs : 30 s, puis 60, 120, 240, 480 s ; au 10e échec, reconnexion en ligne obligatoire.
+- `lastOnlineCheckAt` est mis à jour par le login, chaque refresh réussi et toute réponse authentifiée
+  2xx ; au déverrouillage, l'app fait un refresh si la dernière vérification date de plus d'1 h.
+- Verrouillage automatique : 5 min sans interaction, y compris app en arrière-plan. Le verrou est un
+  calque opaque (`inert` sur l'app) : un signalement en cours de saisie n'est pas perdu.
+- Changement d'agent : les jetons de l'agent précédent sont conservés (`session` clé
+  `agent:<id>`) pour envoyer ses rapports en attente ; son vérificateur de mot de passe est retiré.
+  Si ses jetons sont refusés, ses rapports restent en attente jusqu'à sa reconnexion.
+- Pas de bouton « Se déconnecter » (non demandé) : « Changer d'agent » sur l'écran verrouillé.
+- Seed de démonstration : `agent1`, `agent2`, `superviseur`, mot de passe `laabal2026`.
