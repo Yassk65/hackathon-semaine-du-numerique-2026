@@ -123,12 +123,13 @@ await ctx.addInitScript(idbHelpers);
 const uploads = [];
 ctx.on("request", (req) => {
   if (!req.url().includes("/api/")) return;
-  const body = req.postDataBuffer();
+  const body = req.postDataBuffer(); // null pour un corps Blob (photo) : on s'appuie alors sur l'en-tête
   uploads.push({
     url: req.url(),
     method: req.method(),
     size: body?.length ?? 0,
     sha256: body ? createHash("sha256").update(body).digest("hex") : null,
+    photoSha256: req.headers()["x-photo-sha256"] ?? null,
   });
 });
 
@@ -182,11 +183,14 @@ try {
 
   if (process.env.E2E_PHOTO !== "0" && (await page.getByLabel("Prendre une photo").count()) > 0) {
     await page.getByLabel("Prendre une photo").setInputFiles(FIXTURE);
-    await page.getByText(/zone\(s\) masquée\(s\)/).waitFor({ timeout: 60_000 });
-    const info = await page.getByTestId("blur-summary").innerText();
+    const summary = page.getByTestId("blur-summary");
+    await summary.waitFor({ timeout: 60_000 });
+    const info = await summary.innerText();
+    const n = async (attr) => Number(await summary.getAttribute(attr));
     await shot(page, "apercu-floutage");
-    assert(/visage/.test(info) || /personne/.test(info), `visage/personne détecté (${info})`);
-    assert(/véhicule/.test(info), `véhicule détecté (${info})`);
+    assert(!(await page.getByText("Détection automatique indisponible").count()), "détection MediaPipe hors ligne");
+    assert((await n("data-faces")) >= 1, `visage détecté et masqué (${info})`);
+    assert((await n("data-vehicles")) >= 1, `véhicule détecté et masqué (${info})`);
     // Aperçu modifiable : ajouter une zone au doigt
     const box = await page.locator(".photo-stage canvas").boundingBox();
     await page.mouse.move(box.x + 20, box.y + 20);
@@ -307,13 +311,20 @@ try {
 
     // 7b. Aucune requête réseau ne transporte autre chose que la photo floutée
     const puts = uploads.filter((u) => u.method === "PUT");
+    if (process.env.E2E_DEBUG) console.log(JSON.stringify(puts, null, 1));
     assert(puts.length >= 1, "photo envoyée");
-    assert(puts.every((u) => u.url.endsWith(`/api/reports/${r0.id}/photo`) && u.sha256 === r0.photoSha256), "chaque PUT = la photo floutée");
+    // Le serveur refuse tout corps dont le SHA-256 diffère de X-Photo-Sha256 : un PUT accepté avec
+    // l'empreinte de la photo floutée prouve que ce sont exactement ces octets qui ont circulé.
+    assert(
+      puts.every((u) => u.url.endsWith(`/api/reports/${r0.id}/photo`) && u.photoSha256 === r0.photoSha256),
+      "chaque PUT porte l'empreinte de la photo floutée",
+    );
     const original = createHash("sha256").update(readFileSync(FIXTURE)).digest("hex");
-    assert(!uploads.some((u) => u.sha256 === original), "l'original n'est jamais envoyé");
-    const others = uploads.filter((u) => u.method !== "PUT" && u.size > 4096);
-    assert(others.length === 0, `aucune autre requête volumineuse (${JSON.stringify(others)})`);
-    ok(`Réseau : ${uploads.length} requêtes /api ; seuls envois d'image = photo floutée (SHA-256 vérifié), original jamais envoyé`);
+    assert(original !== r0.photoSha256, "la photo envoyée diffère de l'original");
+    assert(!uploads.some((u) => u.sha256 === original || u.photoSha256 === original), "l'original n'est jamais envoyé");
+    const bulky = uploads.filter((u) => u.method !== "PUT" && u.size > 4096);
+    assert(bulky.length === 0, `aucune autre requête volumineuse (${JSON.stringify(bulky)})`);
+    ok(`Réseau : ${uploads.length} requêtes /api ; seul envoi d'image = photo floutée (empreinte vérifiée par le serveur), original jamais envoyé`);
   }
 
   // 8. Cinq mauvais mots de passe verrouillent l'écran

@@ -105,3 +105,32 @@ Choix faits sans validation préalable (règle : l'option la plus simple, notée
   toutes les 5 min, pour les rapports synchronisés des 30 derniers jours.
 - La synchro tourne aussi quand l'app est verrouillée (les jetons sont accessibles).
 - Les rapports synchronisés restent dans IndexedDB (sans photo) : pas de purge automatique.
+
+## Photo et floutage
+
+- Détection : une passe sur l'image entière réduite à 640 px, plus des passes sur tuiles qui se
+  chevauchent (3×3 pour les visages, 2×2 pour personnes et véhicules) afin de ne pas rater les petits
+  sujets lointains ; doublons fusionnés. Coût : environ 15 inférences, de l'ordre d'1 à 2 s sur un
+  téléphone milieu de gamme (à mesurer sur l'appareil cible).
+- Modèles : BlazeFace *short range* (pas de modèle « longue portée » officiel dans MediaPipe Tasks)
+  et EfficientDet-Lite0 int8 (COCO). Les visages lointains sont couverts par la boîte « personne ».
+  Seuil 0,3 ; marges : +30 % visages, +10 % personnes, +6 % véhicules. Délégué **CPU** (le GPU
+  échoue sur certains téléphones).
+- Masquage : visages et zones manuelles en **rectangle opaque** ; personnes et véhicules en
+  **pixellisation forte** (au plus ~6 blocs sur le petit côté). Véhicules : toute la boîte (plaques
+  comprises), pas de détecteur de plaques.
+- L'image de travail non floutée (≤ 1280 px) reste **en mémoire uniquement pendant l'édition**
+  (nécessaire pour pouvoir retirer une zone) ; elle est effacée (`canvas.width = 0`) à la validation,
+  à l'abandon ou en quittant l'écran. Le `File` d'origine n'est pas conservé (`input.value = ""`),
+  le bitmap décodé est fermé aussitôt. Après validation, l'aperçu affiché est la version floutée ;
+  modifier les zones impose de reprendre la photo.
+- Les zones détectées touchées sont désactivées (contour gris pointillé) plutôt que supprimées, pour
+  pouvoir les réactiver. Une zone manuelle touchée est supprimée.
+- Échec du chargement des modèles ou de la détection : `autoFailed = true`, `detector = "none"`,
+  avertissement et masque manuel seul. Échec du décodage : enregistrement sans photo possible.
+- Côté serveur, la photo est réencodée (Pillow, qualité 85) : le fichier stocké diffère donc du
+  fichier reçu. `photo_sha256` conserve l'empreinte **reçue** (celle du client), qui sert à
+  l'idempotence. Photo d'un rapport inconnu : 404 ; empreinte différente de celle annoncée : 409 ;
+  Content-Type ou signature non JPEG : 415 ; SHA-256 faux ou image illisible : 422 ; > 3 Mo : 413.
+- Image de test e2e : composition d'une photo de rue de Ouagadougou (domaine public) et d'un portrait
+  de test MediaPipe, avec EXIF factice (voir `frontend/e2e/fixtures/README.md`).

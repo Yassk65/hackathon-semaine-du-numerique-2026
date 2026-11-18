@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useAgent } from "../auth/AgentContext";
-import type { Category, VolumeEstimate } from "../db/types";
+import type { Category, Photo, VolumeEstimate } from "../db/types";
 import { saveReport } from "../db/reports";
 import { useGeoCapture } from "../geo/useGeoCapture";
+import { PhotoCapture, type ProcessedPhoto } from "../photo/PhotoCapture";
 import { buildReport } from "../report/build";
 import { syncAfterSave } from "../sync/triggers";
 import { GpsPanel } from "./GpsPanel";
@@ -20,22 +21,45 @@ export function NewReportScreen() {
   const [volume, setVolume] = useState<VolumeEstimate | null>(null);
   const [note, setNote] = useState("");
   const [correctionRequested, setCorrectionRequested] = useState(false);
+  const [photo, setPhoto] = useState<ProcessedPhoto | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSave = !!category && !!volume && !saving;
+  const canSave = !!category && !!volume && !saving && !photoBusy;
 
   async function onSave() {
-    if (!category || !volume) return;
+    if (!category || !volume || photoBusy) return;
     setSaving(true);
     setError(null);
     try {
       const geo = gps.finish(); // fige la meilleure position obtenue jusqu'ici
       const report = buildReport(
-        { category, volumeEstimate: volume, note, position: geo.best, correctionRequested, photo: null },
+        {
+          category,
+          volumeEstimate: volume,
+          note,
+          position: geo.best,
+          correctionRequested,
+          photo: photo ? { id: photo.id, sha256: photo.sha256 } : null,
+        },
         agent,
       );
-      await saveReport(report);
+      const photoRow: Photo | null = photo
+        ? {
+            id: photo.id,
+            reportId: report.id,
+            blob: photo.blob,
+            mime: "image/jpeg",
+            width: photo.width,
+            height: photo.height,
+            sizeBytes: photo.sizeBytes,
+            sha256: photo.sha256,
+            blur: photo.blur,
+            createdAt: report.createdAt,
+          }
+        : null;
+      await saveReport(report, photoRow); // une seule transaction : rapport + photo, ou rien
       syncAfterSave();
       navigate("/signalements", { replace: true, state: { savedId: report.id } });
     } catch (e) {
@@ -75,6 +99,8 @@ export function NewReportScreen() {
         </div>
       </section>
 
+      <PhotoCapture value={photo} onChange={setPhoto} onBusyChange={setPhotoBusy} />
+
       <label className="field card">
         Note (facultatif)
         <textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Repère, accès, détails…" />
@@ -85,7 +111,8 @@ export function NewReportScreen() {
           {error}
         </p>
       )}
-      {!canSave && !saving && <p className="muted center">Choisissez le type et le volume pour enregistrer.</p>}
+      {!saving && (!category || !volume) && <p className="muted center">Choisissez le type et le volume pour enregistrer.</p>}
+      {!saving && photoBusy && <p className="muted center">Validez la photo (ou « Sans photo ») avant d'enregistrer.</p>}
 
       <button type="button" className="btn big" disabled={!canSave} onClick={onSave}>
         {saving ? "Enregistrement…" : "Enregistrer"}
