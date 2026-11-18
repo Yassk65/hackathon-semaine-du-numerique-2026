@@ -50,21 +50,32 @@ export function LectureTournee({ carte, tournee: t }: { carte: CarteML; tournee:
     icone.setAttribute('role','img')
     icone.setAttribute('aria-label','Position simulée de ' + t.camion)
     marqueur.current = new Marker({ element:icone }).setLngLat(t.geometrie[0]).addTo(carte)
-    carte.addSource('tournee-active',{ type:'geojson', data:{ type:'Feature',properties:{},geometry:{type:'LineString',coordinates:t.geometrie} } })
-    carte.addLayer({ id:'tournee-halo',type:'line',source:'tournee-active',paint:{'line-color':'#fff','line-width':8} },'sig')
-    carte.addLayer({ id:'tournee-active',type:'line',source:'tournee-active',paint:{'line-color':'#125535','line-width':4} },'sig')
-    carte.addSource('arrets-actifs',{ type:'geojson', data:{type:'FeatureCollection',features:t.arrets.map((a,i) => ({
-      type:'Feature',geometry:{type:'Point',coordinates:[a.lon,a.lat]},properties:{numero:String(i+1)}
-    }))} })
-    carte.addLayer({id:'arrets-actifs',type:'circle',source:'arrets-actifs',paint:{'circle-radius':9,'circle-color':'#14532d','circle-stroke-color':'white','circle-stroke-width':2}})
-    carte.addLayer({id:'numeros-arrets',type:'symbol',source:'arrets-actifs',layout:{'text-field':['get','numero'],'text-size':11},paint:{'text-color':'white'}})
+    // Au chargement à froid, le style (et la couche « sig » de Carte.tsx) peut ne pas être prêt :
+    // ajouter des couches trop tôt lève « Style is not done loading » et fait tomber toute la page.
+    let installe = false
+    const installer = () => {
+      if (installe || !carte.getLayer('sig')) return
+      installe = true
+      carte.off('styledata', installer)
+      carte.addSource('tournee-active',{ type:'geojson', data:{ type:'Feature',properties:{},geometry:{type:'LineString',coordinates:t.geometrie} } })
+      carte.addLayer({ id:'tournee-halo',type:'line',source:'tournee-active',paint:{'line-color':'#fff','line-width':8} },'sig')
+      carte.addLayer({ id:'tournee-active',type:'line',source:'tournee-active',paint:{'line-color':'#125535','line-width':4} },'sig')
+      carte.addSource('arrets-actifs',{ type:'geojson', data:{type:'FeatureCollection',features:t.arrets.map((a,i) => ({
+        type:'Feature',geometry:{type:'Point',coordinates:[a.lon,a.lat]},properties:{numero:String(i+1)}
+      }))} })
+      carte.addLayer({id:'arrets-actifs',type:'circle',source:'arrets-actifs',paint:{'circle-radius':9,'circle-color':'#14532d','circle-stroke-color':'white','circle-stroke-width':2}})
+      carte.addLayer({id:'numeros-arrets',type:'symbol',source:'arrets-actifs',layout:{'text-field':['get','numero'],'text-size':11},paint:{'text-color':'white'}})
+    }
+    installer()
+    if (!installe) carte.on('styledata', installer)
     const observer = new ResizeObserver(() => carte.resize())
     observer.observe(carte.getContainer())
     return () => {
+      carte.off('styledata', installer)
       observer.disconnect()
       marqueur.current?.remove()
       marqueur.current = null
-      if (!carte.getStyle()) return
+      if (!installe || !carte.getStyle()) return
       for (const id of ['numeros-arrets','arrets-actifs','tournee-active','tournee-halo']) if (carte.getLayer(id)) carte.removeLayer(id)
       for (const id of ['arrets-actifs','tournee-active']) if (carte.getSource(id)) carte.removeSource(id)
     }
