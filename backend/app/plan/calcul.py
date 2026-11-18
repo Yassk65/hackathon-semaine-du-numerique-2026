@@ -195,9 +195,10 @@ def calculer(
 
     # ---------------------------------------------------------------- indicateurs
     tournees = [tt for jr in jours for tt in jr.tournees]
-    cout_jour = sum(tt.cout_fcfa for tt in tournees) / n_jours
-    cout_fixe_jour = sum(tt.camion.cout_jour_fcfa for tt in tournees) / n_jours  # équipages, amortissement
-    cout_km_jour = sum(tt.km * tt.camion.cout_km_fcfa for tt in tournees) / n_jours  # carburant, entretien
+    couts = detail_couts(jours, params, n_jours, points)
+    cout_jour = couts["total_j_fcfa"]
+    cout_fixe_jour = couts["equipages_j_fcfa"]  # équipages, amortissement : une fois par camion et par jour
+    cout_km_jour = couts["kilometres_j_fcfa"]  # carburant, entretien
     km_jour = sum(tt.km for tt in tournees) / n_jours
     collecte_t_jour = sum(tt.charge_t for tt in tournees) / n_jours
     cout_mensuel = cout_jour * 30
@@ -216,6 +217,9 @@ def calculer(
         "budget_mensuel_fcfa": params.budget.mensuel_fcfa,
         "cout_par_tonne_fcfa": round(cout_jour / collecte_t_jour) if collecte_t_jour else None,
         "depotoirs_confirmes": len(depotoirs),
+        "vehicules_uniques": len({tt.camion.id for tt in tournees}),
+        "sorties_j": round(sum(tt.voyages for tt in tournees) / n_jours, 1),
+        "arrets_j": round(sum(sum(a["type"] in ("point", "depotoir") for a in tt.arrets) for tt in tournees) / n_jours, 1),
     }
 
     # ---------------------------------------------------------------- contrôles de cohérence
@@ -262,11 +266,71 @@ def calculer(
                 "camion": tt.camion.id, "type": tt.camion.type, "capacite_t": tt.camion.capacite_t,
                 "duree_h": tt.duree_h, "charge_t": tt.charge_t, "voyages": tt.voyages, "km": tt.km,
                 "cout_fcfa": tt.cout_fcfa, "arrets": tt.arrets, "geometrie": tt.geometrie,
+                # Détail explicable : équipage (une fois par jour) + km × tarif kilométrique.
+                "cout_equipage_fcfa": round(tt.camion.cout_jour_fcfa), "cout_km_fcfa": round(tt.km * tt.camion.cout_km_fcfa),
+                "tarif_km_fcfa": tt.camion.cout_km_fcfa,
             } for tt in jr.tournees],
         } for jr in jours],
         "non_servis": non_servis,
         "indicateurs": indic,
+        "couts": couts,
         "controles": controles,
+    }
+
+
+def detail_couts(jours, params: Parametres, n_jours: int, points: list[dict]) -> dict[str, Any]:
+    """Coût moyen d'une journée de tournées, décomposé et explicable à la main.
+
+    - Équipages (coût fixe journalier du camion : chauffeur, ripeurs, amortissement) : facturé UNE fois par
+      camion et par jour, quel que soit son nombre de sorties (voyages au CTVD).
+    - Kilomètres : distance parcourue × coût kilométrique du type de camion (carburant, entretien).
+    - Moyenne sur les `n_jours` du cycle de vidage (un point est vidé tous les n jours).
+    - L'investissement des points de regroupement est un coût PONCTUEL, présenté à part (non inclus).
+    - Les coûts du simulateur (réparations, traitement au CTVD, Laabal, location) sont calculés par la
+      simulation, pas ici."""
+    camions_jour: dict[tuple[int, str], float] = {}
+    km_fcfa = 0.0
+    doublons = 0
+    par_type: dict[str, dict[str, float]] = {}
+    for jr in jours:
+        for tt in jr.tournees:
+            cle = (jr.jour, tt.camion.id)
+            if cle in camions_jour:
+                doublons += 1  # un camion présent deux fois le même jour ne paie pas deux équipages
+            camions_jour[cle] = tt.camion.cout_jour_fcfa
+            km_fcfa += tt.km * tt.camion.cout_km_fcfa
+            t = par_type.setdefault(tt.camion.type, {"camions_jour": 0, "km": 0.0, "sorties": 0, "tonnes": 0.0})
+            t["km"] += tt.km
+            t["sorties"] += tt.voyages
+            t["tonnes"] += tt.charge_t
+    for (_, cid), _cout in camions_jour.items():
+        typ = cid.rsplit("-", 1)[0]
+        par_type.setdefault(typ, {"camions_jour": 0, "km": 0.0, "sorties": 0, "tonnes": 0.0})["camions_jour"] += 1
+    equipages = sum(camions_jour.values()) / n_jours
+    kilometres = km_fcfa / n_jours
+    total = equipages + kilometres
+    tonnes = sum(tt.charge_t for jr in jours for tt in jr.tournees) / n_jours
+    confirmes = set(params.meta.confirmes)
+    statut = "confirme" if "flotte.types" in confirmes or "flotte" in confirmes else "provisoire"
+    tarifs = [{"type": t.type, "cout_jour_fcfa": t.cout_jour_fcfa, "cout_km_fcfa": t.cout_km_fcfa,
+               "capacite_t": t.capacite_t, "statut": statut} for t in params.flotte.types]
+    nouveaux = sum(1 for p in points if not p.get("existant"))
+    return {
+        "perimetre": "Toute la commune", "jours_cycle": n_jours,
+        "methode": "Moyenne par jour sur le cycle de vidage ; équipage compté une fois par camion et par jour.",
+        "equipages_j_fcfa": round(equipages), "kilometres_j_fcfa": round(kilometres), "total_j_fcfa": round(total),
+        "tonnes_j": round(tonnes, 2),
+        "cout_par_tonne_fcfa": round(total / tonnes) if tonnes > 0 else None,
+        "cout_par_tonne_motif": None if tonnes > 0 else "Aucune tonne collectée : coût par tonne non défini.",
+        "camions_jour": len(camions_jour), "doublons_facturation_evites": doublons,
+        "par_type": [{"type": k, "camions_jour": int(v["camions_jour"]), "km": round(v["km"], 1),
+                      "sorties": int(v["sorties"]), "tonnes": round(v["tonnes"], 2)} for k, v in sorted(par_type.items())],
+        "tarifs": tarifs, "source_tarifs": "params/base.yaml (+ réglages de la mairie s'ils existent)",
+        "investissement_points": {"points_a_installer": nouveaux,
+                                  "cout_unitaire_fcfa": params.points_regroupement.cout_installation_fcfa,
+                                  "total_fcfa": round(nouveaux * params.points_regroupement.cout_installation_fcfa),
+                                  "note": "Coût ponctuel d'aménagement, non inclus dans le coût journalier."},
+        "simulateur": "Réparations, traitement au CTVD, brigade Laabal et location : voir la page Simulation.",
     }
 
 

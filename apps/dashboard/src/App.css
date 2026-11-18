@@ -440,3 +440,31 @@ main { display: flex; flex-direction: column; min-width: 0; overflow: auto; }
 .table-algos { width:100%; border-collapse:collapse; font-size:12px; margin-top:8px; }
 .table-algos th, .table-algos td { border-bottom:1px solid #e0e6e2; padding:4px 6px; text-align:right; white-space:nowrap; }
 .table-algos td:first-child, .table-algos th:first-child { text-align:left; }
+
+/* Tournées : résumé du jour, répertoire, horaires (G = garage, D = décharge, 1…n = arrêts). */
+.resume-tournees { display:flex; flex-wrap:wrap; gap:6px 16px; margin:6px 0; font-size:12px; }
+.resume-tournees div { display:flex; gap:5px; align-items:baseline; } .resume-tournees dt { color:#4b5d52; } .resume-tournees dd { margin:0; font-weight:700; }
+.repertoire-tournees { display:flex; flex-direction:column; gap:8px; overflow:auto; }
+.repertoire-tournees h3 { font-size:12px; margin:6px 0 2px; text-transform:uppercase; color:#3f5a4a; }
+.repertoire-tournees table { width:100%; border-collapse:collapse; font-size:12px; }
+.repertoire-tournees td, .repertoire-tournees th { padding:4px 6px; border-bottom:1px solid #e5eae7; text-align:right; }
+.repertoire-tournees td:first-child, .repertoire-tournees th:first-child { text-align:left; }
+.repertoire-tournees tr.selected { background:#ecfdf5; }
+.puce-camion { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+.horaires-tournee { list-style:none; margin:4px 0; padding:0; display:flex; flex-direction:column; gap:2px; }
+.horaires-tournee button { width:100%; display:grid; grid-template-columns:30px 54px 1fr auto; gap:8px; align-items:center; text-align:left;
+  background:none; border:0; border-bottom:1px solid #eef2ef; padding:4px 2px; font-size:12px; }
+.horaires-tournee span small { display:block; color:#64748b; font-size:11px; }
+.horaires-tournee li[aria-current=step] button { background:#ecfdf5; }
+.pastille { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#14532d; color:white; font-size:11px; }
+.arret-depot .pastille { background:#1f2937; } .arret-vidage .pastille { background:#92400e; } .arret-depotoir .pastille { background:#b91c1c; }
+.titre-horaires { font-size:13px; margin:6px 0 0; }
+.cout-detail summary { cursor:pointer; list-style:none; }
+.cout-detail li.total { border-top:1px solid #d6dfd9; font-weight:700; }
+.cout-detail table.tarifs { width:100%; border-collapse:collapse; font-size:11px; margin:4px 0; }
+.cout-detail table.tarifs th, .cout-detail table.tarifs td { padding:3px 4px; border-bottom:1px solid #eef2ef; text-align:left; }
+.cout-detail .hors-cout { border-top:1px dashed #cbd5e1; margin-top:4px; padding-top:4px; color:#4b5d52; }
+@media (max-width: 480px) {
+  .horaires-tournee button { grid-template-columns:26px 46px 1fr; } .horaires-tournee button > small { grid-column:3; }
+  .repertoire-tournees td:nth-child(5), .repertoire-tournees th:nth-child(5) { display:none; }
+}

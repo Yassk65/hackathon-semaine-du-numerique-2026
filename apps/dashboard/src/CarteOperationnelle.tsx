@@ -84,7 +84,8 @@ export function CarteOperationnelle({ incident, base, evts, setEvts, zones, sign
   const contours = useMemo(() => limites ? zone ? {type:'FeatureCollection' as const,features:[zone]} : zones ?? null : null,
     [limites,zone,zones])
   // Panneau des paramètres (flotte, pannes, pluies, budget…) ouvert d'emblée : les réglages doivent se voir.
-  const [ouvert, setOuvert] = useState(true)
+  // Sur téléphone il recouvrirait toute la carte : fermé par défaut, ouvert d'un geste.
+  const [ouvert, setOuvert] = useState(() => window.matchMedia('(min-width: 900px)').matches)
   const [thermique, setThermique] = useState(false)
   const [archives, setArchives] = useState(false)
   const [ids, setIds] = useState<string[]>([])

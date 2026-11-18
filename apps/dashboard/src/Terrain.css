@@ -80,3 +80,13 @@
 .terrain-actions { display:flex; gap:10px; align-items:center; }
 .terrain-actions>button { font-size:12px; white-space:nowrap; }
 .terrain-recherche input { width:min(320px,60vw); }
+.entete-marque { display:flex; align-items:center; gap:12px; min-width:0; }
+.topbar .bouton-menu { background:transparent; color:white; border:1px solid #ffffff70; white-space:nowrap; padding:6px 9px; }
+.rail[hidden] { display:none; }
+.rail .suivi-ouvrir { background:transparent; border:0; color:#cee3d9; text-align:left; padding:8px 10px; font-size:13px; }
+.queue .type-dossier { display:block; line-height:1.4; }
+.queue td:first-child { width:1%; }
+.queue td:nth-child(2) button { white-space:nowrap; }
+.queue .reason { display:inline-block; word-break:normal; }
+@media screen and (min-width:741px) { .app.menu-masque { grid-template-columns:minmax(0,1fr); } }
+@media screen and (max-width:740px) { .app.menu-masque { grid-template-rows:auto minmax(0,1fr); } }

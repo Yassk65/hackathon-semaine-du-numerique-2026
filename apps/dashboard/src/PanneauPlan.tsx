@@ -1,8 +1,8 @@
 import { reserveA, usePeut } from './session'
 import { useEffect, useMemo, useState } from 'react'
-import type { Plan } from './api'
+import type { CoutsPlan, Plan } from './api'
 import type { CouchesPlan } from './Carte'
-import { date, Icon, lib, nombre } from './ui'
+import { Badge, date, Icon, lib, nombre } from './ui'
 
 interface Props {
   plan: Plan | null
@@ -18,6 +18,34 @@ interface Props {
 }
 
 const millions = (fcfa: number) => nombre(Math.round(fcfa / 1e5) / 10) + ' M FCFA'
+
+/** Coût moyen d'une journée de tournées, explicable à la main à partir des tarifs. */
+function DetailCouts({ c, km }: { c: CoutsPlan; km: number }) {
+  return <details className="cout-detail" open>
+    <summary className="between"><strong>Coût moyen d'une journée : {nombre(c.total_j_fcfa)} FCFA</strong></summary>
+    <p className="note">{c.perimetre} · moyenne sur {c.jours_cycle} jour(s) du cycle de vidage · {c.camions_jour} camion-jour(s).</p>
+    <ul>
+      <li><span>Équipages et amortissement (1 fois par camion et par jour)</span><b>{nombre(c.equipages_j_fcfa)} FCFA</b></li>
+      <li><span>Kilomètres ({nombre(Math.round(km))} km/jour × tarif du camion)</span><b>{nombre(c.kilometres_j_fcfa)} FCFA</b></li>
+      <li className="total"><span>Total des tournées</span><b>{nombre(c.total_j_fcfa)} FCFA</b></li>
+      <li><span>Par tonne collectée ({nombre(c.tonnes_j)} t/jour)</span>
+        <b>{c.cout_par_tonne_fcfa != null ? nombre(c.cout_par_tonne_fcfa) + ' FCFA' : '—'}</b></li>
+    </ul>
+    {c.cout_par_tonne_motif && <small>{c.cout_par_tonne_motif}</small>}
+    <table className="tarifs"><thead><tr><th>Camion</th><th>Équipage /jour</th><th>FCFA /km</th><th>Utilisé</th><th>Statut</th></tr></thead>
+      <tbody>{c.tarifs.map(t => { const u = c.par_type.find(p => p.type === t.type)
+        return <tr key={t.type}><td>{lib(t.type)}</td><td>{nombre(t.cout_jour_fcfa)}</td><td>{nombre(t.cout_km_fcfa)}</td>
+          <td className="nowrap">{u ? `${nombre(u.camions_jour / c.jours_cycle)} cam./j · ${nombre(Math.round(u.km / c.jours_cycle))} km/j` : '—'}</td>
+          <td><Badge value={t.statut} /></td></tr> })}</tbody></table>
+    <small>Source des tarifs : {c.source_tarifs}. <a href="#flotte-couts">Modifier les tarifs (avec motif)</a></small>
+    <ul className="hors-cout">
+      <li><span>Investissement ponctuel : {c.investissement_points.points_a_installer} point(s) × {nombre(c.investissement_points.cout_unitaire_fcfa)} FCFA</span>
+        <b>{nombre(c.investissement_points.total_fcfa)} FCFA</b></li>
+      <li><span>{c.investissement_points.note}</span></li>
+      <li><span>{c.simulateur}</span></li>
+    </ul>
+  </details>
+}
 
 export function PanneauPlan({ plan, scenario, recalculer, enCours, nbEvenements, evenementsEnAttente, jour, choisirJour,
   couches, changerCouches }: Props) {
@@ -71,15 +99,10 @@ export function PanneauPlan({ plan, scenario, recalculer, enCours, nbEvenements,
           <span>/ mois · budget {millions(i.budget_mensuel_fcfa)}</span></div>
       </div>
 
-      {i.cout_fixe_j_fcfa !== undefined && <div className="cout-detail">
+      {plan.couts ? <DetailCouts c={plan.couts} km={i.km_j} /> : i.cout_fixe_j_fcfa !== undefined && <div className="cout-detail">
         <div className="between"><strong>Coût du jour : {nombre(i.cout_j_fcfa)} FCFA</strong>
           <a href="#flotte-couts">Modifier les coûts</a></div>
-        <ul>
-          <li><span>Coûts fixes des camions engagés (équipage, amortissement)</span><b>{nombre(i.cout_fixe_j_fcfa)} FCFA</b></li>
-          <li><span>Coûts kilométriques ({nombre(Math.round(i.km_j))} km : carburant, entretien)</span><b>{nombre(i.cout_km_j_fcfa ?? 0)} FCFA</b></li>
-          <li><span>Soit par tonne collectée</span><b>{i.cout_par_tonne_fcfa ? nombre(i.cout_par_tonne_fcfa) + ' FCFA' : '—'}</b></li>
-        </ul>
-        <small>Tarifs = hypothèses de la page « Flotte et coûts » tant qu'ils ne sont pas confirmés par la mairie.</small>
+        <small>Recalculez le plan pour obtenir le détail des coûts.</small>
       </div>}
 
       {plan.difference && <p className="note">Par rapport au plan n°{plan.difference.plan_precedent} :

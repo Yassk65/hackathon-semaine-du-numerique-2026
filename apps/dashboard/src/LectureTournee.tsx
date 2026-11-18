@@ -97,8 +97,7 @@ export function LectureFlotte({ carte, tournees }: { carte: CarteML; tournees: T
   function cadrer() {
     const limites = new LngLatBounds(tournees[0].geometrie[0], tournees[0].geometrie[0])
     for (const t of tournees) for (const p of t.geometrie) limites.extend(p)
-    const largeur = carte.getContainer().clientWidth
-    carte.fitBounds(limites, { padding: { top: 65, right: 45, bottom: 80, left: largeur > 800 ? 390 : 40 }, maxZoom: 14, duration: 350 })
+    carte.fitBounds(limites, { padding: marges(carte), maxZoom: 14, duration: 350 })
   }
   return <><div className="lecture-commandes">
     <button className="primary" onClick={() => { if (minute >= finJour) deplacer(0); lire(!lecture) }}>
@@ -111,6 +110,31 @@ export function LectureFlotte({ carte, tournees }: { carte: CarteML; tournees: T
   </div>
   <ul className="legende-flotte">{tournees.map(t => <li key={t.camion}><i style={{ background: couleurCamion(t.camion) }} />
     {t.camion} <small>{nombre(t.km)} km · {nombre(t.charge_t)} t</small></li>)}</ul></>
+}
+
+/** Marges de cadrage proportionnées à la carte : une marge plus grande que la carte envoie MapLibre ailleurs
+ *  (sur petit écran, l'ancien décalage fixe de 390 px recentrait la vue à plus de 100 km). */
+function marges(carte: CarteML) {
+  const { clientWidth: l, clientHeight: h } = carte.getContainer()
+  const panneau = l > 900 ? Math.min(390, l * 0.35) : 0  // panneau d'options ouvert à gauche sur grand écran
+  return { top: Math.round(h * 0.12), bottom: Math.round(h * 0.12), right: Math.round(l * 0.06), left: Math.round(panneau + l * 0.06) }
+}
+
+/** Libellés communs à la carte et à la liste : G = garage, D = décharge (CTVD), 1…n = arrêts de collecte. */
+export function etiquettes(arrets: TourneePlan['arrets']): string[] {
+  let n = 0
+  return arrets.map(a => a.type === 'depot' ? 'G' : a.type === 'vidage' ? 'D' : String(++n))
+}
+const LIBELLE_TYPE: Record<string, string> = { depot: 'Garage', vidage: 'Décharge (CTVD)', point: 'Point de regroupement', depotoir: 'Dépotoir confirmé' }
+
+/** Horaires de la tournée, sans dépendre de la carte (repli si la carte ne charge pas). */
+export function HorairesTournee({ tournee: t, actif, aller }: { tournee: TourneePlan; actif?: number; aller?: (i: number) => void }) {
+  const lib = etiquettes(t.arrets)
+  return <ol className="horaires-tournee">{t.arrets.map((a, i) => <li key={i} aria-current={actif === i ? 'step' : undefined}
+    className={'arret-' + a.type}><button disabled={!aller} onClick={() => aller?.(i)}>
+      <b className="pastille">{lib[i]}</b><time>{horloge(a.arrivee_min)}</time>
+      <span>{a.type === 'point' || a.type === 'depotoir' ? a.nom : LIBELLE_TYPE[a.type]}<small>{LIBELLE_TYPE[a.type]}</small></span>
+      {a.charge_t !== undefined && <small>{nombre(a.charge_t)} t</small>}</button></li>)}</ol>
 }
 
 function horloge(min: number) {
@@ -148,11 +172,20 @@ export function LectureTournee({ carte, tournee: t, agrandir }: { carte: CarteML
       carte.addSource('tournee-active',{ type:'geojson', data:{ type:'Feature',properties:{},geometry:{type:'LineString',coordinates:t.geometrie} } })
       carte.addLayer({ id:'tournee-halo',type:'line',source:'tournee-active',paint:{'line-color':'#fff','line-width':6} },'plan-points-groupes')
       carte.addLayer({ id:'tournee-active',type:'line',source:'tournee-active',paint:{'line-color':'#125535','line-width':3} },'plan-points-groupes')
-      carte.addSource('arrets-actifs',{ type:'geojson', data:{type:'FeatureCollection',features:t.arrets.map((a,i) => ({
-        type:'Feature',geometry:{type:'Point',coordinates:[a.lon,a.lat]},properties:{numero:String(i+1)}
-      }))} })
-      carte.addLayer({id:'arrets-actifs',minzoom:14,type:'circle',source:'arrets-actifs',paint:{'circle-radius':8,'circle-color':'#14532d','circle-stroke-color':'white','circle-stroke-width':1.5}})
-      carte.addLayer({id:'numeros-arrets',minzoom:14,type:'symbol',source:'arrets-actifs',layout:{'text-field':['get','numero'],'text-size':10},paint:{'text-color':'white'}})
+      // Garage (G), décharge (D) et arrêts numérotés : mêmes libellés que la liste des horaires.
+      const libelles = etiquettes(t.arrets)
+      const vus = new Set<string>()
+      carte.addSource('arrets-actifs',{ type:'geojson', data:{type:'FeatureCollection',features:t.arrets.flatMap((a,i) => {
+        const cle = a.type === 'point' || a.type === 'depotoir' ? 'a' + i : a.type + a.lon + a.lat  // G et D une seule fois
+        if (vus.has(cle)) return []
+        vus.add(cle)
+        return [{ type:'Feature' as const,geometry:{type:'Point' as const,coordinates:[a.lon,a.lat]},properties:{numero:libelles[i],role:a.type} }]
+      })} })
+      carte.addLayer({id:'arrets-actifs',minzoom:10,type:'circle',source:'arrets-actifs',paint:{
+        'circle-radius':['match',['get','role'],'depot',11,'vidage',11,8],
+        'circle-color':['match',['get','role'],'depot','#1f2937','vidage','#92400e','depotoir','#b91c1c','#14532d'],
+        'circle-stroke-color':'white','circle-stroke-width':2}})
+      carte.addLayer({id:'numeros-arrets',minzoom:10,type:'symbol',source:'arrets-actifs',layout:{'text-field':['get','numero'],'text-size':11,'text-allow-overlap':true},paint:{'text-color':'white'}})
     }
     installer()
     if (!installe) carte.on('styledata', installer)
@@ -193,8 +226,7 @@ export function LectureTournee({ carte, tournee: t, agrandir }: { carte: CarteML
   function cadrer() {
     const limites = new LngLatBounds(t.geometrie[0],t.geometrie[0])
     for (const p of t.geometrie) limites.extend(p)
-    const largeur = carte.getContainer().clientWidth
-    carte.fitBounds(limites,{ padding:{top:65,right:45,bottom:80,left:largeur>800 ? 390 : 40},maxZoom:15,duration:350 })
+    carte.fitBounds(limites,{ padding:marges(carte),maxZoom:15,duration:350 })
   }
   function aller(i: number) {
     const a = t.arrets[i]
@@ -209,11 +241,10 @@ export function LectureTournee({ carte, tournee: t, agrandir }: { carte: CarteML
         onChange={e => { lire(false); deplacer(Number(e.target.value)) }}/></label>
       <small>{minute >= fin ? 'Tournée terminée' : 'Prochain arrêt · ' + (t.arrets[prochain]?.nom ?? 'Fin du trajet')} · {nombre(t.km)} km au total</small></div>
     <button onClick={cadrer}>Cadrer le trajet</button>
-  </div><details className="detail-tournee" onToggle={e => { if (e.currentTarget.open) agrandir() }}>
-    <summary>Détail de la tournée · {t.arrets.length} arrêts</summary>
-    <p>{nombre(t.km)} km · {nombre(t.charge_t)} t prévues · {t.voyages} voyage(s) · {nombre(t.cout_fcfa)} FCFA</p>
-    <ol>{t.arrets.map((a,i) => <li key={i} aria-current={dernier === i ? 'step' : undefined}>
-      <button onClick={() => aller(i)}><time>{horloge(a.arrivee_min)}</time>{a.nom}
-        {a.charge_t !== undefined && <small>{nombre(a.charge_t)} t</small>}</button></li>)}</ol>
+  </div><details className="detail-tournee" open onToggle={e => { if (e.currentTarget.open) agrandir() }}>
+    <summary>Horaires · {t.camion} · {t.arrets.filter(a => a.type === 'point' || a.type === 'depotoir').length} arrêts · {t.voyages} sortie(s)</summary>
+    <p>{nombre(t.km)} km · {nombre(t.charge_t)} t prévues · {nombre(t.cout_fcfa)} FCFA
+      {t.cout_equipage_fcfa !== undefined && <> = équipage {nombre(t.cout_equipage_fcfa)} + {nombre(t.km)} km × {nombre(t.tarif_km_fcfa ?? 0)} FCFA</>}</p>
+    <HorairesTournee tournee={t} actif={dernier} aller={aller} />
   </details></>
 }

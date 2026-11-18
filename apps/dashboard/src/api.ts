@@ -121,8 +121,23 @@ export interface TourneePlan {
   voyages: number
   km: number
   cout_fcfa: number
+  cout_equipage_fcfa?: number
+  cout_km_fcfa?: number
+  tarif_km_fcfa?: number
   arrets: Arret[]
   geometrie: [number, number][]
+}
+/** Détail des coûts d'un plan (backend/app/plan/calcul.py · detail_couts). */
+export interface CoutsPlan {
+  perimetre: string; jours_cycle: number; methode: string
+  equipages_j_fcfa: number; kilometres_j_fcfa: number; total_j_fcfa: number; tonnes_j: number
+  cout_par_tonne_fcfa: number | null; cout_par_tonne_motif: string | null
+  camions_jour: number; doublons_facturation_evites: number
+  par_type: { type: string; camions_jour: number; km: number; sorties: number; tonnes: number }[]
+  tarifs: { type: string; cout_jour_fcfa: number; cout_km_fcfa: number; capacite_t: number; statut: 'provisoire' | 'confirme' }[]
+  source_tarifs: string
+  investissement_points: { points_a_installer: number; cout_unitaire_fcfa: number; total_fcfa: number; note: string }
+  simulateur: string
 }
 export interface Controle { nom: string; ok: boolean; detail: string }
 export interface NonServi {
@@ -172,6 +187,7 @@ export interface Plan {
   jours: { jour: number; solveur: string; tournees: TourneePlan[] }[]
   non_servis: NonServi[]
   indicateurs: Indicateurs
+  couts?: CoutsPlan
   controles: Controle[]
   difference?: { plan_precedent: number; conserves: number; ajoutes: number; retires: number; part_conservee: number } | null
   surcharges?: Record<string, unknown> | null

@@ -36,6 +36,8 @@ export default function App() {
   const utilisateur = useSession()
   const admin = usePeut('administrer')
   const [page, setPage] = useState(pageActive)
+  const [menuOuvert, ouvrirMenu] = useState(true)
+  const [suiviOuvert, ouvrirSuivi] = useState(() => ['plan-arrondissement', 'journal', 'comptes'].includes(page))
   const [scenario, choisir] = useState('reference')
   const [revision, setRevision] = useState(0)
   const [modifications, setModifications] = useState<Record<string, Evenements>>(() => {
@@ -63,7 +65,11 @@ export default function App() {
   }, [])
   const recharger = () => setRevision(n => n + 1)
   useEffect(() => {
-    const lire = () => setPage(pageActive())
+    const lire = () => {
+      const destination = pageActive()
+      setPage(destination)
+      if (['plan-arrondissement', 'journal', 'comptes'].includes(destination)) ouvrirSuivi(true)
+    }
     window.addEventListener('hashchange', lire)
     return () => window.removeEventListener('hashchange', lire)
   }, [])
@@ -79,17 +85,20 @@ export default function App() {
   const sig = useResource(key, api.signalements)
   const attente = sig.data?.features.filter(f => f.properties.statut === 'a_verifier').length
   const erreur = sig.error || zones.error || scenarios.error || sante.error
-  return <div className="app"><header className="topbar">
-    <a className="brand" href="#carte"><span className="brand-icon"><Icon name="carte" /></span><strong>Assainissement de Ouaga</strong><span className="commune">Commune de Ouagadougou</span></a>
+  return <div className={menuOuvert ? 'app' : 'app menu-masque'}><header className="topbar">
+    <div className="entete-marque"><button className="bouton-menu" type="button" aria-controls="navigation-municipale" aria-expanded={menuOuvert}
+      aria-label={menuOuvert ? 'Masquer le menu' : 'Afficher le menu'} onClick={() => ouvrirMenu(v => !v)}>
+      <span aria-hidden="true">☰</span> Menu</button>
+    <a className="brand" href="#carte"><span className="brand-icon"><Icon name="carte" /></span><strong>Assainissement de Ouaga</strong><span className="commune">Commune de Ouagadougou</span></a></div>
     <div className="top-actions">{['tournees','impact','comparaison','scenarios','plan-arrondissement'].includes(page) && <select aria-label="Scénario actif" value={scenario} disabled={!scenarios.data?.length} onChange={e => choisir(e.target.value)}>{(scenarios.data ?? [scenario]).map(s => <option key={s} value={s}>Scénario · {lib(s)}</option>)}</select>}
     <span className="api-status" role="status"><i className={sante.data?.ok ? 'online' : sante.error ? 'offline' : ''}/>{sante.data?.ok ? 'API connectée' : sante.error ? 'API injoignable' : 'Connexion…'}</span>
     {utilisateur && <span className="utilisateur" title={utilisateur.identifiant}><b>{utilisateur.nom}</b><small>{LIBELLES_ROLES[utilisateur.role]}</small></span>}
     {utilisateur?.auth !== false && <button className="deconnexion" onClick={() => void seDeconnecter()}>Se déconnecter</button>}</div></header>
-    <aside className="rail"><label className="mobile-rubrique">Rubrique<select aria-label="Changer de rubrique" value={page === 'comparaison' ? 'scenarios' : page} onChange={e => { window.location.hash = e.target.value }}>
+    <aside id="navigation-municipale" hidden={!menuOuvert} className="rail"><label className="mobile-rubrique">Rubrique<select aria-label="Changer de rubrique" value={page === 'comparaison' ? 'scenarios' : page} onChange={e => { window.location.hash = e.target.value }}>
       {['Terrain','Planification','Suivi'].map(g => <optgroup label={g} key={g}>{navigation.filter(n => n[3] === g).map(([id,,label]) => <option key={id} value={id}>{label}</option>)}
-      {g === 'Suivi' && admin && <option value="comptes">Comptes utilisateurs</option>}</optgroup>)}</select></label><nav aria-label="Navigation principale">{['Terrain','Planification','Suivi'].map(g => <div className="nav-groupe" key={g}><h2>{g}</h2>
-      {navigation.filter(n => n[3] === g).map(([id,icon,label]) => <a key={id} href={'#'+id} aria-current={id === page || (id === 'scenarios' && page === 'comparaison') ? 'page' : undefined}><Icon name={icon}/><span>{label}</span>{id === 'file-laabal' && attente !== undefined && <b className="count">{attente}</b>}</a>)}
-      {admin && g === 'Suivi' && <a href="#comptes" aria-current={page === 'comptes' ? 'page' : undefined}><Icon name="comptes" />Comptes utilisateurs</a>}</div>)}</nav>
+      {g === 'Suivi' && admin && <option value="comptes">Comptes utilisateurs</option>}</optgroup>)}</select></label><nav aria-label="Navigation principale">{['Terrain','Planification','Suivi'].map(g => <div className="nav-groupe" key={g}>{g === 'Suivi' ? <button className="suivi-ouvrir" aria-expanded={suiviOuvert} onClick={() => ouvrirSuivi(v => !v)}>Documents et suivi {(suiviOuvert) ? '▾' : '▸'}</button> : <h2>{g}</h2>}
+      {(g !== 'Suivi' || suiviOuvert) && navigation.filter(n => n[3] === g).map(([id,icon,label]) => <a key={id} href={'#'+id} aria-current={id === page || (id === 'scenarios' && page === 'comparaison') ? 'page' : undefined}><Icon name={icon}/><span>{label}</span>{id === 'file-laabal' && attente !== undefined && <b className="count">{attente}</b>}</a>)}
+      {admin && g === 'Suivi' && (suiviOuvert) && <a href="#comptes" aria-current={page === 'comptes' ? 'page' : undefined}><Icon name="comptes" />Comptes utilisateurs</a>}</div>)}</nav>
       <footer>Source cartographique<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap (ODbL)</a></footer></aside>
     <main>{erreur && <div className="banner" role="alert"><span>Données indisponibles · {erreur}</span><button onClick={recharger}>Réessayer</button></div>}
       {base.error && <div className="banner" role="alert">{base.error}<button onClick={recharger}>Réessayer</button></div>}
