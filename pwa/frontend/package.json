@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "demo": "node scripts/copy-wasm.mjs && tsc -b && vite build && vite preview",
     "test": "vitest --run",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "e2e": "node e2e/scenario.mjs",
+    "e2e:update": "node e2e/update.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.35",

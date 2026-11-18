@@ -152,3 +152,14 @@ Choix faits sans validation préalable (règle : l'option la plus simple, notée
   servir le fichier dans `public/`, le précacher, et ajouter un composant de carte facultatif.
 - Pas de bouton « installer » : Chrome Android propose l'installation (menu ⋮ → « Installer
   l'application ») grâce au manifeste complet.
+
+## Livrables
+
+- `README.md` placé dans `pwa/` (racine de ce projet) : la racine du dépôt contient aussi le projet
+  `cartographie/` d'une autre équipe.
+- Le test e2e (`frontend/e2e/scenario.mjs`) utilise `playwright-core` avec le Chrome installé, sans
+  télécharger de navigateur. Il simule le GPS (12,3714 ; -1,5197 ; ±8 m) et le mode avion de Chrome.
+  Il ne remplace pas un essai sur un vrai téléphone (capteur GPS, appareil photo, performance).
+- `exiftool` n'était pas installé sur le poste : l'absence d'EXIF est vérifiée avec Pillow et par
+  lecture des segments JPEG (`scripts/inspect_report.py`) ; la commande exiftool est donnée dans le
+  README pour le contrôle manuel.
