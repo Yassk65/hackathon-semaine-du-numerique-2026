@@ -1,0 +1,149 @@
+"""Pont PWA terrain ↔ plateforme, sur le VRAI schéma de pwa/backend/app/db.py (lu dans le fichier)."""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import io
+import sqlite3
+import uuid
+from datetime import UTC, datetime
+
+import pytest
+from PIL import Image
+
+from app import config, db
+from app.ingest import decisions as dec
+from app.ingest.pont_pwa import synchroniser
+from app.ingest.service import Ingesteur
+from app.params.loader import charger
+
+MAINTENANT = datetime(2026, 11, 18, 12, 0, tzinfo=UTC)
+MS = int(MAINTENANT.timestamp() * 1000)
+
+
+def _schema_pwa() -> str:
+    """Le schéma de la PWA, extrait de son code : le test casse si l'équipe PWA le change."""
+    source = (config.ROOT / "pwa" / "backend" / "app" / "db.py").read_text(encoding="utf-8")
+    for noeud in ast.parse(source).body:
+        if isinstance(noeud, ast.Assign) and getattr(noeud.targets[0], "id", "") == "SCHEMA":
+            return noeud.value.value
+    raise AssertionError("SCHEMA introuvable dans pwa/backend/app/db.py")
+
+
+def _jpeg() -> bytes:
+    sortie = io.BytesIO()
+    Image.new("RGB", (64, 48), (120, 90, 60)).save(sortie, format="JPEG")
+    return sortie.getvalue()
+
+
+@pytest.fixture
+def env(tmp_path):
+    base = tmp_path / "laabal.db"
+    pwa = sqlite3.connect(base)
+    pwa.executescript(_schema_pwa())
+    pwa.execute("INSERT INTO agents (id, username, display_name, password_hash, role, created_at) VALUES "
+                "('agent1', 'agent1', 'Agent Un', 'x', 'agent', 0)")
+    pwa.commit()
+    photos = tmp_path / "photos"
+    photos.mkdir()
+    cx = db.connecter(tmp_path / "plateforme.sqlite")
+    ing = Ingesteur(cx, charger(), maintenant=lambda: MAINTENANT, dossier_photos=tmp_path / "recues")
+    return pwa, base, photos, cx, ing
+
+
+def _rapport(pwa, photos, *, lat=12.3714, lon=-1.5197, source="gps", photo=True, categorie="bac_plein"):
+    rid = str(uuid.uuid4())
+    sha = None
+    if photo:
+        donnees = _jpeg()
+        sha = hashlib.sha256(donnees).hexdigest()
+        (photos / f"{rid}.jpg").write_bytes(donnees)
+    pwa.execute(
+        """INSERT INTO reports (id, agent_id, device_id, created_at_client, received_at, category, volume_estimate,
+           note, lat, lon, accuracy_m, position_timestamp, position_source, position_status, photo_path, photo_sha256,
+           photo_received_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (rid, "agent1", str(uuid.uuid4()), MS - 3_600_000, MS - 3_500_000, categorie, "moyen", "Derrière le marché",
+         lat if source != "none" else None, lon if source != "none" else None,
+         8.0 if source == "gps" else None, MS - 3_600_000 if source == "gps" else None, source,
+         "ok" if source == "gps" else ("imprecise" if source == "manual" else "a_corriger"),
+         f"photos/{rid}.jpg" if photo else None, sha, MS - 3_400_000 if photo else None),
+    )
+    pwa.commit()
+    return rid
+
+
+def test_aller_conversion_photo_et_idempotence(env):
+    pwa, base, photos, cx, ing = env
+    rid = _rapport(pwa, photos)
+    b = synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    assert b["transferes"] == 1 and b["photos"] == 1 and b["erreurs"] == 0
+    s = cx.execute("SELECT * FROM signalements WHERE id = ?", (rid,)).fetchone()
+    assert s["type_depot"] == "menager" and s["volume"] == "brouette" and s["origine"] == "terrain"
+    assert s["canal"] == "pwa" and s["photo_recue"] == 1 and s["statut"] == "a_verifier"
+    assert "Agent Un" not in s["feature_json"] and "agent1" not in s["feature_json"], "jamais le nom de l'agent"
+    assert "[PWA : bac plein]" in s["feature_json"]
+    # Deuxième passage : rien de neuf, aucun doublon.
+    b2 = synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    assert b2["transferes"] == 0 and b2["deja_transferes"] == 1
+    assert cx.execute("SELECT COUNT(*) FROM signalements").fetchone()[0] == 1
+
+
+def test_photo_reencodee_par_la_pwa_transmise(env):
+    """La PWA réencode la photo : l'empreinte en base n'est plus celle du fichier. Le pont doit suivre le fichier."""
+    pwa, base, photos, cx, ing = env
+    rid = _rapport(pwa, photos)
+    tampon = io.BytesIO()
+    Image.new("RGB", (64, 48), (10, 200, 30)).save(tampon, format="JPEG", quality=70)
+    (photos / f"{rid}.jpg").write_bytes(tampon.getvalue())  # fichier différent de l'empreinte annoncée
+    b = synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    assert b["photos"] == 1
+    assert cx.execute("SELECT photo_recue FROM signalements WHERE id = ?", (rid,)).fetchone()[0] == 1
+
+
+def test_position_absente_mise_de_cote(env):
+    pwa, base, photos, cx, ing = env
+    _rapport(pwa, photos, source="none", photo=False)
+    b = synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    assert b["sans_position"] == 1 and b["transferes"] == 0
+
+
+def test_position_manuelle_a_verifier(env):
+    pwa, base, photos, cx, ing = env
+    rid = _rapport(pwa, photos, source="manual", photo=False)
+    synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    motifs = cx.execute("SELECT motifs_json FROM signalements WHERE id = ?", (rid,)).fetchone()[0]
+    assert "GPS_IMPRECIS" in motifs
+
+
+def test_piege_hors_perimetre_passe_par_le_meme_circuit(env):
+    pwa, base, photos, cx, ing = env
+    rid = _rapport(pwa, photos, lat=11.1771, lon=-4.2979, photo=False)  # Bobo-Dioulasso
+    synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    statut = cx.execute("SELECT statut FROM signalements WHERE id = ?", (rid,)).fetchone()[0]
+    assert statut == "rejete"
+    # Le retour informe aussi l'agent du rejet.
+    synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    assert pwa.execute("SELECT status FROM reports WHERE id = ?", (rid,)).fetchone()[0] == "rejete"
+
+
+def test_retour_decision_laabal_vers_la_pwa(env):
+    pwa, base, photos, cx, ing = env
+    rid = _rapport(pwa, photos)
+    synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    dec.decider(cx, rid, dec.Decision(decision="confirmer", motif="Vu sur place", equipe="Laabal 3"), MAINTENANT)
+    b = synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    assert b["statuts_renvoyes"] >= 1
+    pwa_cx = sqlite3.connect(base)
+    assert pwa_cx.execute("SELECT status FROM reports WHERE id = ?", (rid,)).fetchone()[0] == "confirme"
+    decision = pwa_cx.execute("SELECT team, decision, reason FROM report_decisions WHERE report_id = ?", (rid,)).fetchall()
+    assert decision == [("Laabal 3", "confirmer", "Vu sur place")]
+    # Idempotent : pas de décision dupliquée au passage suivant.
+    synchroniser(cx, ing, base, photos, maintenant_ms=MS)
+    assert pwa_cx.execute("SELECT COUNT(*) FROM report_decisions").fetchone()[0] == 1
+
+
+def test_base_absente(tmp_path):
+    cx = db.connecter(tmp_path / "p.sqlite")
+    b = synchroniser(cx, Ingesteur(cx, charger()), tmp_path / "absente.db", tmp_path)
+    assert "introuvable" in b["message"]

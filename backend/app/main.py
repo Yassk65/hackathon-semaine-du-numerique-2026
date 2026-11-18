@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from collections.abc import Callable
 from datetime import datetime
@@ -353,6 +354,36 @@ def create_app(
                 if t["geometrie"]["coordinates"]:
                     features.append({"type": "Feature", "geometry": t.pop("geometrie"), "properties": t})
         return {"type": "FeatureCollection", "features": features}
+
+    # ------------------------------------------------------------------ pont PWA terrain (pwa/backend) ↔ plateforme
+
+    from app.ingest import pont_pwa
+
+    @app.post("/api/pont-pwa/synchroniser")
+    def synchroniser_pwa() -> dict:
+        """Aller : rapports de la PWA → circuit d'ingestion. Retour : statuts Laabal → PWA."""
+        return pont_pwa.synchroniser(cx, ing)
+
+    @app.get("/api/pont-pwa/etat")
+    def etat_pont_pwa() -> dict:
+        return pont_pwa.etat(cx)
+
+    intervalle = float(os.environ.get("OUAGA_PONT_PWA_AUTO", "0") or 0)
+    if intervalle > 0:  # synchronisation automatique en arrière-plan (démo intégrée)
+        import threading
+        import time as _time
+
+        def boucle() -> None:
+            while True:
+                try:
+                    pont_pwa.synchroniser(cx, ing)
+                except Exception:
+                    import logging
+
+                    logging.getLogger("pont_pwa").exception("Synchronisation PWA en échec")
+                _time.sleep(intervalle)
+
+        threading.Thread(target=boucle, name="pont-pwa", daemon=True).start()
 
     # ------------------------------------------------------------------ exports de données ouvertes (tâche Codex n°1)
 
