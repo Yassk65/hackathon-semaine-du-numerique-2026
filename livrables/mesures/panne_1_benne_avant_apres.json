@@ -1,0 +1,209 @@
+{
+ "duree_calcul_s": 28.1,
+ "avant": {
+  "collecte_t_j": 620.9,
+  "couverture_precollecte": 0.949,
+  "camions_disponibles": 30,
+  "camions_utilises_max": 25,
+  "vehicules_uniques": 26,
+  "sorties_j": 79.0,
+  "arrets_j": 120.5,
+  "km_j": 2609.2,
+  "cout_j_fcfa": 3650285,
+  "cout_fixe_j_fcfa": 1405000,
+  "cout_km_j_fcfa": 2245285,
+  "cout_par_tonne_fcfa": 5879,
+  "cout_mensuel_fcfa": 109508550,
+  "points": 150,
+  "non_servis": 16,
+  "controles_ok": 7,
+  "controles": 8,
+  "duree_s": 19.22,
+  "equipages": 1405000,
+  "km_fcfa": 2245285,
+  "tonnes_j": 620.91
+ },
+ "apres": {
+  "collecte_t_j": 621.6,
+  "couverture_precollecte": 0.95,
+  "camions_disponibles": 29,
+  "camions_utilises_max": 26,
+  "vehicules_uniques": 26,
+  "sorties_j": 78.5,
+  "arrets_j": 121.5,
+  "km_j": 2624.2,
+  "cout_j_fcfa": 3693420,
+  "cout_fixe_j_fcfa": 1435000,
+  "cout_km_j_fcfa": 2258420,
+  "cout_par_tonne_fcfa": 5942,
+  "cout_mensuel_fcfa": 110802600,
+  "points": 150,
+  "non_servis": 16,
+  "controles_ok": 7,
+  "controles": 8,
+  "duree_s": 28.07,
+  "equipages": 1435000,
+  "km_fcfa": 2258420,
+  "tonnes_j": 621.58
+ },
+ "camion_retire": "benne_tasseuse-20",
+ "tournees_camion_retire": [],
+ "reprises": [],
+ "non_servis_apres_tournees": [],
+ "non_servis_avant_tournees": [],
+ "couts_avant": {
+  "perimetre": "Toute la commune",
+  "jours_cycle": 2,
+  "methode": "Moyenne par jour sur le cycle de vidage ; équipage compté une fois par camion et par jour.",
+  "equipages_j_fcfa": 1405000,
+  "kilometres_j_fcfa": 2245285,
+  "total_j_fcfa": 3650285,
+  "tonnes_j": 620.91,
+  "cout_par_tonne_fcfa": 5879,
+  "cout_par_tonne_motif": null,
+  "camions_jour": 50,
+  "doublons_facturation_evites": 0,
+  "par_type": [
+   {
+    "type": "ampliroll",
+    "camions_jour": 19,
+    "km": 2059.9,
+    "sorties": 52,
+    "tonnes": 458.5
+   },
+   {
+    "type": "benne_tasseuse",
+    "camions_jour": 31,
+    "km": 3158.5,
+    "sorties": 106,
+    "tonnes": 783.32
+   }
+  ],
+  "tarifs": [
+   {
+    "type": "benne_tasseuse",
+    "cout_jour_fcfa": 60000.0,
+    "cout_km_fcfa": 900.0,
+    "capacite_t": 8.0,
+    "statut": "provisoire"
+   },
+   {
+    "type": "ampliroll",
+    "cout_jour_fcfa": 50000.0,
+    "cout_km_fcfa": 800.0,
+    "capacite_t": 10.0,
+    "statut": "provisoire"
+   }
+  ],
+  "source_tarifs": "params/base.yaml (+ réglages de la mairie s'ils existent)",
+  "investissement_points": {
+   "points_a_installer": 150,
+   "cout_unitaire_fcfa": 2000000.0,
+   "total_fcfa": 300000000,
+   "note": "Coût ponctuel d'aménagement, non inclus dans le coût journalier."
+  },
+  "simulateur": "Réparations, traitement au CTVD, brigade Laabal et location : voir la page Simulation."
+ },
+ "couts_apres": {
+  "perimetre": "Toute la commune",
+  "jours_cycle": 2,
+  "methode": "Moyenne par jour sur le cycle de vidage ; équipage compté une fois par camion et par jour.",
+  "equipages_j_fcfa": 1435000,
+  "kilometres_j_fcfa": 2258420,
+  "total_j_fcfa": 3693420,
+  "tonnes_j": 621.58,
+  "cout_par_tonne_fcfa": 5942,
+  "cout_par_tonne_motif": null,
+  "camions_jour": 51,
+  "doublons_facturation_evites": 0,
+  "par_type": [
+   {
+    "type": "ampliroll",
+    "camions_jour": 19,
+    "km": 2066.3,
+    "sorties": 51,
+    "tonnes": 450.29
+   },
+   {
+    "type": "benne_tasseuse",
+    "camions_jour": 32,
+    "km": 3182.0,
+    "sorties": 106,
+    "tonnes": 792.86
+   }
+  ],
+  "tarifs": [
+   {
+    "type": "benne_tasseuse",
+    "cout_jour_fcfa": 60000.0,
+    "cout_km_fcfa": 900.0,
+    "capacite_t": 8.0,
+    "statut": "provisoire"
+   },
+   {
+    "type": "ampliroll",
+    "cout_jour_fcfa": 50000.0,
+    "cout_km_fcfa": 800.0,
+    "capacite_t": 10.0,
+    "statut": "provisoire"
+   }
+  ],
+  "source_tarifs": "params/base.yaml (+ réglages de la mairie s'ils existent)",
+  "investissement_points": {
+   "points_a_installer": 150,
+   "cout_unitaire_fcfa": 2000000.0,
+   "total_fcfa": 300000000,
+   "note": "Coût ponctuel d'aménagement, non inclus dans le coût journalier."
+  },
+  "simulateur": "Réparations, traitement au CTVD, brigade Laabal et location : voir la page Simulation."
+ },
+ "baskuy_avant": {
+  "points": 27,
+  "volume_m3_j": 292.9,
+  "population": 488190,
+  "charge_t_cycle": 234.3,
+  "camions": [
+   "ampliroll-01",
+   "ampliroll-03",
+   "ampliroll-04",
+   "ampliroll-05",
+   "ampliroll-07",
+   "ampliroll-09",
+   "benne_tasseuse-02",
+   "benne_tasseuse-03",
+   "benne_tasseuse-04",
+   "benne_tasseuse-05",
+   "benne_tasseuse-08",
+   "benne_tasseuse-11",
+   "benne_tasseuse-12",
+   "benne_tasseuse-13",
+   "benne_tasseuse-14",
+   "benne_tasseuse-15",
+   "benne_tasseuse-16"
+  ]
+ },
+ "baskuy_apres": {
+  "points": 27,
+  "volume_m3_j": 293.8,
+  "population": 489724,
+  "charge_t_cycle": 235.1,
+  "camions": [
+   "ampliroll-07",
+   "ampliroll-08",
+   "benne_tasseuse-01",
+   "benne_tasseuse-02",
+   "benne_tasseuse-03",
+   "benne_tasseuse-04",
+   "benne_tasseuse-05",
+   "benne_tasseuse-06",
+   "benne_tasseuse-07",
+   "benne_tasseuse-09",
+   "benne_tasseuse-11",
+   "benne_tasseuse-12",
+   "benne_tasseuse-13",
+   "benne_tasseuse-14",
+   "benne_tasseuse-15",
+   "benne_tasseuse-16"
+  ]
+ }
+}

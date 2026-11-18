@@ -298,6 +298,8 @@ export function Carte({ arrondissements, signalements, plan = null, jour = 0, co
       prete.current = true
       appliquer(m, donnees.current)
       surCartePrete?.(m)
+      // Développement uniquement : l'enregistrement automatique de la vidéo cadre la carte sur un dossier.
+      if (import.meta.env.DEV) (window as unknown as { __carteOuaga?: CarteML }).__carteOuaga = m
     })
     const taille = new ResizeObserver(() => m.resize())
     taille.observe(conteneur.current)
