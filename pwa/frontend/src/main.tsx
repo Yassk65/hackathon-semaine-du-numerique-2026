@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { resetInterruptedSyncs } from "./db/reports";
 import { getDeviceId, requestPersistenceOnce } from "./db/meta";
+import { startSyncTriggers } from "./sync/triggers";
 import "./styles.css";
 
 async function boot() {
@@ -16,6 +17,10 @@ async function boot() {
       <App />
     </StrictMode>,
   );
+
+  // Synchro à l'ouverture, au retour du réseau, au retour au premier plan, etc.
+  // Elle tourne même app verrouillée : les rapports partent dès que possible.
+  startSyncTriggers();
 }
 
 void boot();

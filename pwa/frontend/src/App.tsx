@@ -11,6 +11,7 @@ import { HomeScreen } from "./ui/HomeScreen";
 import { LockScreen } from "./ui/LockScreen";
 import { LoginScreen } from "./ui/LoginScreen";
 import { NewReportScreen } from "./ui/NewReportScreen";
+import { ReportDetailScreen } from "./ui/ReportDetailScreen";
 import { ReportsScreen } from "./ui/ReportsScreen";
 import { NetworkBadge } from "./ui/NetworkBadge";
 import { UpdateBanner } from "./ui/UpdateBanner";
@@ -110,6 +111,7 @@ export function App() {
           <Route path="/" element={<HomeScreen />} />
           <Route path="/signaler" element={<NewReportScreen />} />
           <Route path="/signalements" element={<ReportsScreen />} />
+          <Route path="/signalements/:id" element={<ReportDetailScreen />} />
           <Route path="*" element={<HomeScreen />} />
         </Routes>
       </AuthGate>

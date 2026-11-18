@@ -5,6 +5,7 @@ import type { Category, VolumeEstimate } from "../db/types";
 import { saveReport } from "../db/reports";
 import { useGeoCapture } from "../geo/useGeoCapture";
 import { buildReport } from "../report/build";
+import { syncAfterSave } from "../sync/triggers";
 import { GpsPanel } from "./GpsPanel";
 import { CATEGORY_LABELS, VOLUME_LABELS } from "./labels";
 
@@ -35,6 +36,7 @@ export function NewReportScreen() {
         agent,
       );
       await saveReport(report);
+      syncAfterSave();
       navigate("/signalements", { replace: true, state: { savedId: report.id } });
     } catch (e) {
       setError(`Enregistrement impossible : ${(e as Error).message}`);

@@ -82,3 +82,26 @@ Choix faits sans validation préalable (règle : l'option la plus simple, notée
   (`PERMISSION_DENIED`) l'arrête aussitôt. Bouton « Relancer » pour une nouvelle recherche.
 - Case « Position fausse : à corriger plus tard » ⇒ `positionStatus = a_corriger` (coordonnées GPS
   conservées). Le pin manuel (`positionSource = manual`) n'existe qu'avec la carte hors ligne.
+
+## Synchronisation
+
+- Verrou : Web Locks API (`navigator.locks`, partagé entre onglets et service worker), repli en
+  mémoire. Une synchro demandée pendant qu'une autre tourne est fusionnée (nouveau passage à la fin).
+  En plus, chaque rapport est « réservé » (`pending|error → syncing`) dans une transaction Dexie.
+- 408 et 429 sont traités comme des erreurs temporaires (backoff), pas comme « à corriger ».
+  Les autres 4xx (sauf 401/409) ⇒ `to_fix` avec le message serveur, sans nouvel essai automatique.
+- Backoff : 5 s, 10 s, 20 s… plafond 15 min. Un minuteur relance la synchro à l'échéance, plus un
+  filet de sécurité toutes les 60 s quand l'app est visible et en ligne.
+- Erreur réseau : le rapport en cours passe en `error` et la boucle s'arrête ; les suivants restent
+  `pending` sans compter d'échec.
+- Jeton refusé (refresh 401, agent désactivé) : le rapport revient en `pending` sans compter d'échec,
+  avec le motif « reconnexion requise ». Il repart à la reconnexion de son agent.
+- Photo : 404 sur le PUT ⇒ le rapport est marqué non envoyé et sera reposté (serveur réinitialisé).
+  Après succès complet, la ligne `photos` (blob) est supprimée ; le rapport garde `photoSha256`.
+- « Envoyer maintenant » ignore les délais d'attente des rapports en `error`. « Réessayer » (détail)
+  rend un rapport en `error` éligible tout de suite. Rien n'est proposé pour `to_fix` : le motif est
+  affiché, la correction passe par le superviseur.
+- Statut Laabal : rafraîchi à l'ouverture, après une synchro qui a envoyé quelque chose et au plus
+  toutes les 5 min, pour les rapports synchronisés des 30 derniers jours.
+- La synchro tourne aussi quand l'app est verrouillée (les jetons sont accessibles).
+- Les rapports synchronisés restent dans IndexedDB (sans photo) : pas de purge automatique.

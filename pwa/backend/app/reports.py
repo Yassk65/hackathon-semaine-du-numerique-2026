@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 
 from .db import now_ms, transaction
 from .deps import CurrentAgent, current_agent, get_conn
@@ -77,6 +78,37 @@ def compute_flags(conn: sqlite3.Connection, p: ReportIn, rid: str, agent: Curren
     if str(p.device_id) != agent.device_id:
         flags.append("appareil_different")
     return flags
+
+
+MAX_STATUS_IDS = 200
+
+
+@router.get("/status")
+def report_statuses(
+    ids: str = Query(..., max_length=MAX_STATUS_IDS * 37, description="UUID séparés par des virgules"),
+    agent: CurrentAgent = Depends(current_agent),
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> dict:
+    """Statuts des rapports de l'agent authentifié uniquement (les autres id sont ignorés)."""
+    wanted: list[str] = []
+    for raw in ids.split(","):
+        raw = raw.strip().lower()
+        if not raw:
+            continue
+        try:
+            wanted.append(str(UUID(raw)))
+        except ValueError:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"id invalide : {raw[:40]}")
+    if len(wanted) > MAX_STATUS_IDS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{MAX_STATUS_IDS} id maximum")
+    if not wanted:
+        return {"reports": []}
+    marks = ",".join("?" for _ in wanted)
+    rows = conn.execute(
+        f"SELECT * FROM reports WHERE agent_id = ? AND id IN ({marks})",  # noqa: S608 (placeholders uniquement)
+        (agent.id, *wanted),
+    ).fetchall()
+    return {"reports": [serialize_report(r) for r in rows]}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
