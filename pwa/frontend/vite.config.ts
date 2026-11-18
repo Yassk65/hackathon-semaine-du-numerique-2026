@@ -15,6 +15,8 @@ export default defineConfig(({ mode }) => {
   const extraHosts = (env.ALLOWED_HOSTS || "").split(",").map((h) => h.trim()).filter(Boolean);
 
   return {
+    // Version affichée (support terrain) ; chaque build produit un nouveau service worker.
+    define: { __APP_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace("T", " ")) },
     plugins: [
       react(),
       VitePWA({

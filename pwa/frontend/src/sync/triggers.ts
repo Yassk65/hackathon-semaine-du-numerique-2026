@@ -3,10 +3,8 @@
  * juste après un enregistrement, minuteur de nouvel essai, bouton « Envoyer maintenant ».
  * Background Sync est un bonus (Chrome Android) : on n'en dépend pas.
  */
-import { nextRetryAt, runSync, type SyncSummary } from "./engine";
+import { BG_SYNC_TAG, nextRetryAt, runSync, type SyncSummary } from "./engine";
 import { refreshServerStatuses } from "./status";
-
-export const BG_SYNC_TAG = "laabal-sync";
 const SAFETY_INTERVAL_MS = 60_000;
 const STATUS_REFRESH_MS = 5 * 60_000;
 

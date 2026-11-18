@@ -134,3 +134,21 @@ Choix faits sans validation préalable (règle : l'option la plus simple, notée
   Content-Type ou signature non JPEG : 415 ; SHA-256 faux ou image illisible : 422 ; > 3 Mo : 413.
 - Image de test e2e : composition d'une photo de rue de Ouagadougou (domaine public) et d'un portrait
   de test MediaPipe, avec EXIF factice (voir `frontend/e2e/fixtures/README.md`).
+
+## PWA et hors ligne
+
+- Stratégie `injectManifest` (service worker TypeScript `src/sw.ts`) : précache de l'app shell, des
+  icônes, du manifeste, des 2 modèles et du WASM SIMD (~16 Mo au total, téléchargés à la 1re visite).
+  `clientsClaim()` : l'app fonctionne hors ligne dès la première visite, sans rechargement.
+- Mise à jour : mode `prompt`. Une bannière « Nouvelle version disponible » attend l'accord de
+  l'agent (on n'interrompt pas une saisie). La base IndexedDB n'est jamais touchée par le service
+  worker ; les évolutions de schéma passent par `db.version(n)` de Dexie.
+- Background Sync : le service worker embarque le même moteur de synchro (même verrou Web Locks).
+  Sur l'événement `sync`, il envoie la file même app fermée. Simple bonus : sans support, les autres
+  déclencheurs suffisent. iOS/Firefox ne le gèrent pas.
+- **Carte hors ligne (MapLibre + PMTiles) non réalisée** (phase optionnelle). Conséquences : pas de
+  pin manuel (`positionSource = "manual"` jamais produit) ; une position douteuse se signale par la
+  case « à corriger ». Piste : extraire la zone avec `pmtiles extract` depuis un build Protomaps,
+  servir le fichier dans `public/`, le précacher, et ajouter un composant de carte facultatif.
+- Pas de bouton « installer » : Chrome Android propose l'installation (menu ⋮ → « Installer
+  l'application ») grâce au manifeste complet.

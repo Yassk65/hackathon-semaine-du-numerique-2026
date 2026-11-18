@@ -9,6 +9,7 @@ import type { Report, ServerStatus, SyncLogEntry } from "../db/types";
 import { tryWithLock } from "../lib/mutex";
 
 export const SYNC_LOCK = "laabal-sync";
+export const BG_SYNC_TAG = "laabal-sync";
 const BASE_BACKOFF_MS = 5_000;
 const MAX_BACKOFF_MS = 15 * 60_000;
 const SYNC_LOG_MAX = 500;

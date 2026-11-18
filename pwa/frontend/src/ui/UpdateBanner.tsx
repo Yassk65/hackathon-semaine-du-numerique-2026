@@ -20,7 +20,16 @@ export function UpdateBanner() {
   return (
     <div className="banner" role="status">
       Nouvelle version disponible.
-      <button type="button" className="btn small" style={{ width: "auto" }} onClick={() => void updateServiceWorker(true)}>
+      <button
+        type="button"
+        className="btn small"
+        style={{ width: "auto" }}
+        onClick={() => {
+          // Recharge dès que la nouvelle version contrôle la page (y compris après une 1re visite).
+          navigator.serviceWorker?.addEventListener("controllerchange", () => window.location.reload(), { once: true });
+          void updateServiceWorker(true);
+        }}
+      >
         Mettre à jour
       </button>
       <button type="button" className="btn small ghost" style={{ width: "auto" }} onClick={() => setNeedRefresh(false)}>

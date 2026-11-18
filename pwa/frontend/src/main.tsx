@@ -2,7 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { resetInterruptedSyncs } from "./db/reports";
-import { getDeviceId, requestPersistenceOnce } from "./db/meta";
+import { getDeviceId } from "./db/meta";
+import { requestPersistenceOnce } from "./db/persist";
 import { startSyncTriggers } from "./sync/triggers";
 import "./styles.css";
 

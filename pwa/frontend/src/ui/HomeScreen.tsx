@@ -84,6 +84,10 @@ export function HomeScreen() {
       <Link to="/signalements" className="btn secondary">
         Mes signalements
       </Link>
+
+      <p className="muted center" style={{ fontSize: "0.8rem" }} data-testid="app-build">
+        Version {__APP_BUILD__}
+      </p>
     </main>
   );
 }

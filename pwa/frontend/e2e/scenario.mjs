@@ -4,7 +4,7 @@
 // Usage : node e2e/scenario.mjs      (variables : E2E_BASE, E2E_CHROME, E2E_HEADED=1, E2E_PYTHON)
 import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -81,6 +81,7 @@ function idbHelpers() {
       const cur = await run(store, "readonly", (s) => s.get(key));
       return run(store, "readwrite", (s) => s.put({ ...cur, ...patch }));
     },
+    put: (store, value) => run(store, "readwrite", (s) => s.put(value)),
   };
 }
 const idbGet = (page, store, key) => page.evaluate(([s, k]) => window.__idb.get(s, k), [store, key]);
@@ -325,6 +326,41 @@ try {
     const bulky = uploads.filter((u) => u.method !== "PUT" && u.size > 4096);
     assert(bulky.length === 0, `aucune autre requête volumineuse (${JSON.stringify(bulky)})`);
     ok(`Réseau : ${uploads.length} requêtes /api ; seul envoi d'image = photo floutée (empreinte vérifiée par le serveur), original jamais envoyé`);
+  }
+
+  // Bonus : Background Sync. Un rapport en attente part depuis le service worker, app fermée.
+  if (process.env.E2E_BGSYNC !== "0") {
+    const id = randomUUID();
+    const now = Date.now();
+    await page.evaluate(
+      ([id, now, agentId, agentName, deviceId]) =>
+        window.__idb.put("reports", {
+          id, schemaVersion: 1, agentId, agentName, deviceId, createdAt: now,
+          category: "bac_plein", volumeEstimate: "faible", note: "Background Sync e2e",
+          lat: 12.36, lon: -1.53, accuracyM: 12, positionTimestamp: now, positionSource: "gps", positionStatus: "ok",
+          photoId: null, photoSha256: null, syncState: "pending", reportSent: false, photoSent: false, attempts: 0,
+        }),
+      [id, now, session.agentId, session.displayName, deviceId],
+    );
+    await page.goto("about:blank"); // plus aucune page de l'app : seul le service worker peut envoyer
+    const cdp = await ctx.newCDPSession(page);
+    const regs = new Promise((res) => cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => res(e.registrations)));
+    await cdp.send("ServiceWorker.enable");
+    const reg = (await regs).find((r) => r.scopeURL.startsWith(BASE) && !r.isDeleted);
+    assert(reg, "enregistrement du service worker trouvé");
+    await cdp.send("ServiceWorker.dispatchSyncEvent", { origin: new URL(BASE).origin, registrationId: reg.registrationId, tag: "laabal-sync", lastChance: false });
+    const t0 = Date.now();
+    let got = inspect(id);
+    while (got.found === false && Date.now() - t0 < 20_000) {
+      await new Promise((r) => setTimeout(r, 500));
+      got = inspect(id);
+    }
+    assert(got.found !== false && got.rows_with_this_id === 1, "rapport reçu via Background Sync");
+    await cdp.detach();
+    ok("Background Sync : rapport envoyé par le service worker, app fermée");
+    await page.goto(`${BASE}/`);
+    await unlock(page);
+    await waitState(page, id, "synced");
   }
 
   // 8. Cinq mauvais mots de passe verrouillent l'écran
