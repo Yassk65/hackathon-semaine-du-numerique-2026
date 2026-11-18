@@ -19,6 +19,22 @@
 
 ⚠️ La répétition modifie la base. Il faut **toujours** relancer `-Reinitialiser` après une répétition.
 
+**Comptes du tableau de bord.** `-Reinitialiser` régénère les mots de passe dans `data/comptes_demo.txt`, fichier local non versionné.
+
+| Compte | Rôle | Usage en démo |
+|---|---|---|
+| `admin` | Administration | présentateur : tout, plus la page Comptes |
+| `mairie` | Mairie | recalcul du plan, événements en direct, compromis |
+| `laabal` | Brigade Laabal | décisions de la File Laabal, import GeoJSON |
+| `jury` | Lecture | **à donner au jury** pour explorer sans rien casser : tout voir, simuler, lancer le diagnostic et l'arbitrage |
+
+À montrer : connecté en `jury`, les boutons « Recalculer » et « Importer » sont grisés avec le rôle requis, et l'API répond 403 si on force. Les mots de passe sont hachés (scrypt), les sessions sont révocables et la connexion est bloquée après 5 échecs. Le contrat de la PWA et les données ouvertes restent publics.
+
+**Réseau du lieu peu fiable ?**
+- Le tableau de bord passe tout seul sur un **fond de carte hors ligne** (routes et contour tirés de notre instantané OSM) si les tuiles en ligne échouent ou tardent plus de 8 s. Il revient au fond en ligne si elles finissent par arriver.
+- Pour l'imposer dès le départ : `http://localhost:5173/?horsligne=1`.
+- Tout le reste (calculs, simulation, IA, PWA) tourne déjà en local.
+
 Si quelque chose casse en direct :
 - **plateforme :** `cd backend; .venv\Scripts\python -m uvicorn app.main:app --port 8000` ;
 - **tableau de bord :** `cd apps\dashboard; npm run dev`.
@@ -29,19 +45,25 @@ Si quelque chose casse en direct :
 
 ### Étape 1 : « Le jury injecte des signalements piégés »
 
-- **Par fichier :** onglet Carte, bouton **Importer un GeoJSON**.
+- Dans **Carte des dépôts**, choisir **Importer des signalements** puis le fichier GeoJSON.
   - Le bilan s'affiche, par exemple : `rejete 4 · CHAMP_INVALIDE 5 · GEOMETRIE_INVALIDE 1 · VERSION_SCHEMA 1 · a_verifier …`.
   - Un fichier cassé ne fait **pas** planter l'import : il est signalé illisible.
 - **Par la PWA :** le jury saisit sur le téléphone, même hors connexion. Le pont transmet en 10 s, et le piège suit **le même circuit**.
 - **À montrer ensuite :**
-  - **File Laabal :** motifs visibles (« Doublon probable », « Vitesse impossible », « Position imprécise »…).
+  - **Vérifier les signalements** affiche les motifs de contrôle, dont les doublons probables et les positions imprécises.
   - **Journal :** rejets techniques horodatés.
 - **Phrase clé :** « Aucun signalement n'entre dans le plan sans décision humaine : le score trie la file, il ne valide jamais. Un faux plausible reste à vérifier. »
 - **Pour enchaîner :** confirmer un dossier dans la File Laabal (motif et équipe obligatoires). Au recalcul suivant, il apparaît **dans une tournée** comme arrêt « dépotoir ».
 
+**Le jury apporte son propre fichier** (CSV, Excel, GeoJSON, Shapefile zippé) : page **Import intelligent**, déposer le
+fichier. Rapport en quelques secondes (« Données ingérées avec succès : … »), colonnes reconnues, anomalies ligne par
+ligne ; les signalements suivent le même circuit de vérification. Détails : `docs/IA_CONSOLE_IMPORT.md`.
+
 ### Étape 2 : « … puis change les paramètres »
 
-Tout se fait dans **Carte, panneau « Événements en direct »**, sans quitter l'écran :
+Pour une panne simple, ouvrir **Tester une panne**, puis **Simuler la panne de…**.
+La flotte disponible s’actualise après le calcul. **Comparer avec la référence** donne les écarts de desserte et de coût.
+Pour les autres événements, ouvrir **Options de carte**, puis **Événements en direct**.
 
 | Le jury dit | On fait | Ce qu'on montre ensuite |
 |---|---|---|
@@ -51,12 +73,15 @@ Tout se fait dans **Carte, panneau « Événements en direct »**, sans quitter 
 | « Un nouveau quartier ici » | **Dessiner un quartier** : 4 clics, population, « Ajouter » | Polygone orange, point de regroupement et tournée dans le quartier |
 | « Budget réduit », « vidage tous les 3 jours » | Volet « Budget, nombre de points, fréquence » | Contrôle « Budget mensuel respecté » |
 
+**Raccourci pour la simulation** : Simuler la collecte → **Console IA**, taper la consigne du jury telle quelle
+(« il pleut fort sur Tampouy, le camion 3 est en panne… »), **Interpréter**, vérifier l'aperçu, **Injecter**, **Lancer**.
+
 Ensuite :
-1. Un seul bouton **« Recalculer · Référence + N événement(s) »**. Mesuré en répétition : environ **16 s** pour 3 événements et un quartier.
+1. Attendre la fin du recalcul automatique des tournées.
 2. Les **contrôles de cohérence** sont tous verts, sauf « Tous les besoins servis », volontairement rouge : les besoins non servis sont **listés avec leur raison**.
 3. La ligne **« Par rapport au plan n°… : X points conservés, Y ajoutés (contour orange) »** montre la stabilité : on ne redessine pas toute la ville pour une panne.
 4. Le **Diagnostic de crise** chiffre les causes, par exemple « −5 camions = −99 t/jour de capacité ».
-5. **« Chercher des compromis (NSGA-II) »** donne un front de Pareto en environ 3 s. **« Appliquer le compromis »** recalcule avec les camions loués.
+5. **« Chercher des compromis (NSGA-II) »** donne un front de Pareto en environ 9 s (il relance la simulation complète). **« Appliquer le compromis »** recalcule avec les camions loués.
 
 **Phrase clé :** « Le plan reste exécutable quand les moyens manquent : il dit ce qu'il ne peut pas servir, et pourquoi. »
 
@@ -100,5 +125,5 @@ Elle s'enregistre sur **une base propre** (`-Reinitialiser`), avec le téléphon
 Chiffres de référence, issus de la répétition automatique :
 - plan de référence : environ 615 t/jour collectées, 150 points, contrôles verts, environ 15 s ;
 - crise (5 bennes en panne, pluies, avenue fermée, quartier de 30 000 habitants) : environ 16 s, quartier desservi ;
-- arbitrage : 12 compromis en environ 3 s ;
-- simulation 90 jours × 5 tirages : moins de 1 s.
+- arbitrage : une dizaine de compromis en environ 9 s ;
+- simulation 90 jours × 5 tirages : environ 2 à 3 s (dépotoirs suivis un par un, KPI, journal ; voir `docs/SIMULATION.md`).

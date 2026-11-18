@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import os
+
+# Les tests historiques appellent l'API sans compte ; tests/test_auth.py active l'authentification explicitement.
+os.environ.setdefault("OUAGA_AUTH", "0")
+
 from datetime import UTC, datetime
 
 import pytest

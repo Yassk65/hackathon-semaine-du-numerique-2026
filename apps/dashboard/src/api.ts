@@ -23,6 +23,7 @@ export interface BilanImport {
 
 export interface Signalement {
   id: string
+  equipe?: string | null
   statut: Statut
   origine: Origine
   cree_le: string
@@ -163,7 +164,8 @@ export interface Plan {
   calcule_le: string
   duree_s: number
   solveurs: { placement: string[]; tournees: string[] }
-  demande: { methode: string; origine: Origine; population: number; perimetre: string }
+  demande: { methode: string; origine: Origine; population: number; perimetre: string
+    batiments?: number; surface_batie_m2?: number; source_bati?: { jeu?: string; confiance_min?: number } }
   points: PointPlan[]
   jours: { jour: number; solveur: string; tournees: TourneePlan[] }[]
   non_servis: NonServi[]
@@ -174,6 +176,8 @@ export interface Plan {
 }
 
 export const apiPlan = {
+  liste: () => get<{ id: number; scenario: string; surcharges?: Record<string, unknown> | null }[]>('/api/plans'),
+  parId: (id: number) => get<Plan>('/api/plans/' + id),
   dernier: async (): Promise<Plan | null> => {
     const r = await fetch('/api/plan/dernier')
     if (r.status === 404) return null
@@ -204,13 +208,56 @@ export interface Simulation {
   indicateurs: Record<string, Serie>
   hypotheses: string[]
   origine: Origine
+  couts_par_poste?: Record<string, Intervalle>
+  budget?: { mensuel_fcfa: number; enveloppe_horizon_fcfa: number; seuil_alerte: number }
+  journal?: EntreeJournal[]
+  evenements?: EvenementSimulation[]
+  nouveaux_quartiers?: { nom: string; population: number; jour: number; point: string; ouverture: number }[]
+  lieux_sensibles?: string
+}
+
+export interface EntreeJournal { jour: number; type: string; message: string }
+
+/** Événement daté injecté dans la simulation (spécification §3). */
+export interface EvenementSimulation {
+  type: 'pluies' | 'panne' | 'nouveau_quartier' | 'pic_signalements' | 'depotoir'
+  jour: number
+  secteur?: string | null
+  facteur_vitesse?: number | null
+  camions_ids?: string[] | null
+  lon?: number | null
+  lat?: number | null
+  volume_m3?: number | null
+  fin?: number | null
+  camions?: number | null
+  duree_jours?: number | null
+  nom?: string | null
+  population?: number | null
+  polygone?: [number, number][] | null
+  equipement_routier?: number | null
+  facteur?: number | null
 }
 
 export interface InterventionSimulation extends LeviersCrise { jour: number }
+export interface DemandeSimulation {
+  plan_id?: number
+  scenario?: string
+  jours?: number
+  intervention?: InterventionSimulation
+  evenements?: EvenementSimulation[]
+}
 export const apiSimulation = {
-  lancer: (demande: { plan_id?: number; scenario?: string; jours?: number; intervention?: InterventionSimulation }) => get<Simulation>('/api/simulation', {
+  lancer: (demande: DemandeSimulation) => get<Simulation>('/api/simulation', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(demande),
   }),
+  /** État simulé au jour donné, en GeoJSON ouvert (téléchargé tel quel). */
+  exporter: async (demande: DemandeSimulation & { jour?: number }): Promise<Blob> => {
+    const r = await fetch('/api/simulation/geojson', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(demande),
+    })
+    if (!r.ok) throw new Error(`Export GeoJSON · HTTP ${r.status}`)
+    return r.blob()
+  },
 }
 
 // ------------------------------------------------------------------ IA 8.5 : diagnostic et arbitrage
@@ -260,6 +307,15 @@ export const apiIA = {
   appliquer: (scenario: string, surcharges: Record<string, unknown>) => get<Plan>('/api/plan/calculer', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario, surcharges }),
   }),
+  // Console d'événements en langage naturel et import intelligent (types plus bas)
+  console: (demande: { texte: string; plan_id?: number; jour?: number; jours?: number }) => get<ReponseConsole>('/api/ia/console', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(demande),
+  }),
+  importer: (fichier: File, appliquer: boolean) => get<RapportImport>(
+    `/api/import/intelligent?nom=${encodeURIComponent(fichier.name)}&appliquer=${appliquer}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: fichier }),
+  donnees: () => get<{ type: 'FeatureCollection'; features: { properties: Record<string, unknown> }[] }>('/api/import/intelligent/donnees'),
+  vider: () => get<Record<string, number>>('/api/import/intelligent/vider', { method: 'POST' }),
 }
 
 // ------------------------------------------------------------------ événements en direct
@@ -271,12 +327,15 @@ export interface ParametresBase {
   population: { total: number }
   abonnement: { taux_initial: number }
   flotte: { types: TypeCamion[] }
-  reseau: { saison: 'seche' | 'pluies'; fermer_non_revetu_pluies: boolean; troncons_fermes: number[] }
+  reseau: { saison: 'seche' | 'pluies'; fermer_non_revetu_pluies: boolean; troncons_fermes: number[]
+    penalite_non_revetu_pluies: number; baisse_vitesse_pluies: number }
   quartiers_ajoutes: QuartierAjoute[]
   budget: { mensuel_fcfa: number }
-  points_regroupement: { nb_max: number }
+  points_regroupement: { nb_max: number; existants: PointAjoute[] }
   frequences: { vidage_points_jours: number }
 }
+/** Point de regroupement imposé (en service ou ajouté par l'opérateur sur la carte). */
+export interface PointAjoute { nom: string; lon: number; lat: number; note?: string }
 export interface Troncon {
   way_id: number
   longueur_m: number
@@ -295,3 +354,38 @@ export const apiEvenements = {
     body: JSON.stringify({ scenario, surcharges: Object.keys(surcharges).length ? surcharges : null }),
   }),
 }
+
+// ------------------------------------------------------------------ IA : console d'événements et import intelligent
+
+export interface ReponseConsole {
+  actions: Record<string, unknown>
+  evenements: EvenementSimulation[]
+  lignes: string[]
+  avertissements: string[]
+  source: 'claude' | 'regles'
+  remarque: string
+  resume: string
+  duree_s: number
+}
+
+export interface RapportImport {
+  fichier: string
+  format: string
+  lisible: boolean
+  lignes: number
+  entite: string
+  association: { champ: string; description: string; colonne: string; confiance: number; methode: string }[]
+  methode: 'claude' | 'regles'
+  remarque_ia: string
+  comptes: { signalements: number; points_regroupement: number; zones: number }
+  bilan_signalements: Record<string, number>
+  geocodes: number
+  ignores: number
+  anomalies: { ligne: number | null; type: string; message: string }[]
+  anomalies_par_type: Record<string, number>
+  avertissements: string[]
+  resume: string
+  duree_s: number
+  applique: boolean
+}
+

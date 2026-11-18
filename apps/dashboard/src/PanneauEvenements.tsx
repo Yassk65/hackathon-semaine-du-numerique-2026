@@ -1,9 +1,10 @@
+import { reserveA, usePeut } from './session'
 import { useState } from 'react'
 import type { ParametresBase } from './api'
 import { AUCUN_EVENEMENT, type Evenements, nombreEvenements } from './evenements'
 import { lib, nombre } from './ui'
 
-export type ModeCarte = 'aucun' | 'route' | 'quartier'
+export type ModeCarte = 'aucun' | 'route' | 'quartier' | 'point'
 
 interface Props {
   base: ParametresBase | null
@@ -19,11 +20,14 @@ interface Props {
 export function PanneauEvenements({ base, evenements: e, changer, mode, choisirMode, message, enAttente }: Props) {
   const [nom, setNom] = useState('Nouveau quartier')
   const [population, setPopulation] = useState(15000)
+  const peutPlanifier = usePeut('planifier')
   const n = nombreEvenements(e, base)
   if (!base) return <section className="plan-panel"><h2>Événements en direct</h2><p className="note">Chargement des paramètres…</p></section>
 
   const saison = e.saison ?? base.reseau.saison
   const fermer = e.fermerNonRevetu ?? base.reseau.fermer_non_revetu_pluies
+  const vitesse = e.vitessePluiesPct ?? Math.round((base.reseau.baisse_vitesse_pluies ?? 0) * 100)
+  const penalite = e.penalitePluies ?? base.reseau.penalite_non_revetu_pluies ?? 3
   function terminerQuartier() {
     if (e.brouillon.length < 3 || population <= 0) return
     changer({ ...e, quartiers: [...e.quartiers, { nom: nom.trim() || 'Nouveau quartier', population, polygone: e.brouillon }], brouillon: [] })
@@ -31,6 +35,8 @@ export function PanneauEvenements({ base, evenements: e, changer, mode, choisirM
     setNom('Nouveau quartier')
   }
 
+  if (!peutPlanifier) return <section className="plan-panel evt-panel"><h2>Événements en direct</h2>
+    <p className="note">{reserveA('planifier')}. Vous voyez le plan ; la saisie des événements est réservée.</p></section>
   return <section className="plan-panel evt-panel">
     <div className="between"><h2>Événements en direct</h2>
       {n > 0 && (enAttente ? <span className="badge provisoire">{n} en attente de recalcul</span>
@@ -41,10 +47,14 @@ export function PanneauEvenements({ base, evenements: e, changer, mode, choisirM
         const total = e.flotte?.[t.type] ?? t.nombre
         const v = Math.min(total, e.pannes[t.type] ?? t.en_panne)
         const fixer = (x: number) => changer({ ...e, pannes: { ...e.pannes, [t.type]: Math.max(0, Math.min(total, x)) } })
-        return <div className="evt-ligne" key={t.type}><span>{lib(t.type)} <small>({total})</small></span>
-          <span className="evt-compteur"><button aria-label={`Un ${lib(t.type)} de moins en panne`} onClick={() => fixer(v - 1)}>−</button>
+        const taille = (x: number) => changer({ ...e, flotte: { ...e.flotte, [t.type]: Math.max(0, Math.min(99, x)) } })
+        return <div key={t.type}><div className="evt-ligne"><span>{lib(t.type)}</span>
+          <span className="evt-compteur"><button aria-label={`Un ${lib(t.type)} de moins dans la flotte`} onClick={() => taille(total - 1)}>−</button>
+            <b aria-live="polite">{total}</b><button aria-label={`Un ${lib(t.type)} de plus dans la flotte`} onClick={() => taille(total + 1)}>+</button>
+            <small>en flotte</small></span></div>
+          <div className="evt-ligne"><span /><span className="evt-compteur"><button aria-label={`Un ${lib(t.type)} de moins en panne`} onClick={() => fixer(v - 1)}>−</button>
             <b aria-live="polite">{v}</b><button aria-label={`Un ${lib(t.type)} de plus en panne`} onClick={() => fixer(v + 1)}>+</button>
-            <small>en panne</small></span></div>
+            <small>en panne</small></span></div></div>
       })}
     </div>
 
@@ -53,15 +63,32 @@ export function PanneauEvenements({ base, evenements: e, changer, mode, choisirM
         {(['seche', 'pluies'] as const).map(s => <button key={s} aria-pressed={saison === s} className={saison === s ? 'active' : ''}
           onClick={() => changer({ ...e, saison: s })}>{s === 'seche' ? 'Saison sèche' : 'Saison des pluies'}</button>)}
       </div>
+      {saison === 'pluies' && <>
+        <label className="evt-champ">Baisse de vitesse sur toutes les voies : {vitesse} %
+          <input type="range" min={0} max={60} step={5} value={vitesse}
+            onChange={x => changer({ ...e, vitessePluiesPct: Number(x.target.value) })} /></label>
+        <label className="evt-champ">Voies non revêtues : temps de parcours ×{String(penalite).replace('.', ',')}
+          <input type="range" min={1} max={6} step={0.5} value={penalite} disabled={fermer}
+            onChange={x => changer({ ...e, penalitePluies: Number(x.target.value) })} /></label>
+      </>}
       <label className="evt-case"><input type="checkbox" checked={fermer} onChange={x => changer({ ...e, fermerNonRevetu: x.target.checked })} />
-        En pluies, fermer toutes les voies non revêtues (sinon : pénalité ×3)</label>
+        En pluies, voies non revêtues impraticables (fermées)</label>
       <button className={mode === 'route' ? 'active wide' : 'wide'} aria-pressed={mode === 'route'}
         onClick={() => choisirMode(mode === 'route' ? 'aucun' : 'route')}>
-        {mode === 'route' ? 'Cliquez sur une route à fermer… (terminer)' : 'Fermer une route sur la carte'}</button>
+        {mode === 'route' ? 'Cliquez sur une route à barrer… (terminer)' : 'Barrer une route sur la carte'}</button>
       {e.routes.map(r => <div className="evt-ligne" key={r.way_id}><span>Voie OSM {r.way_id} · {nombre(r.longueur_m)} m · {lib(r.classe ?? 'voie')}
         {r.revetu ? ' · revêtue' : ' · non revêtue'}</span>
         <button className="text-button" aria-label={`Rouvrir la voie ${r.way_id}`}
           onClick={() => changer({ ...e, routes: e.routes.filter(x => x.way_id !== r.way_id) })}>Rouvrir</button></div>)}
+    </div>
+
+    <div className="evt-bloc"><h3>Points de regroupement</h3>
+      <button className={mode === 'point' ? 'active wide' : 'wide'} aria-pressed={mode === 'point'}
+        onClick={() => choisirMode(mode === 'point' ? 'aucun' : 'point')}>
+        {mode === 'point' ? 'Cliquez sur la carte pour placer un point… (terminer)' : 'Ajouter un point sur la carte'}</button>
+      <p className="note">Un point ajouté est toujours ouvert : l'algorithme réaffecte la demande et les tournées autour de lui.</p>
+      {(e.points ?? []).map(p => <div className="evt-ligne" key={p.nom}><span>{p.nom} · {p.lat.toFixed(4)}, {p.lon.toFixed(4)}</span>
+        <button className="text-button" onClick={() => changer({ ...e, points: (e.points ?? []).filter(x => x.nom !== p.nom) })}>Retirer</button></div>)}
     </div>
 
     <div className="evt-bloc"><h3>Nouveau quartier</h3>
@@ -80,7 +107,11 @@ export function PanneauEvenements({ base, evenements: e, changer, mode, choisirM
         <button className="text-button" onClick={() => changer({ ...e, quartiers: e.quartiers.filter((_, k) => k !== i) })}>Retirer</button></div>)}
     </div>
 
-    <details className="evt-bloc"><summary>Budget, nombre de points, fréquence de vidage</summary>
+    <details className="evt-bloc"><summary>Population, abonnements, budget, points, fréquence</summary>
+      <label className="evt-champ">Population totale (habitants)<input type="number" min={1000} step={50000} placeholder={nombre(base.population.total)}
+        value={e.population ?? ''} onChange={x => changer({ ...e, population: x.target.value ? Number(x.target.value) : undefined })} /></label>
+      <label className="evt-champ">Taux d'abonnement (%)<input type="number" min={0} max={100} step={5} placeholder={String(Math.round(base.abonnement.taux_initial * 100))}
+        value={e.abonnementPct ?? ''} onChange={x => changer({ ...e, abonnementPct: x.target.value ? Number(x.target.value) : undefined })} /></label>
       <label className="evt-champ">Budget mensuel (M FCFA)<input type="number" min={1} placeholder={nombre(base.budget.mensuel_fcfa / 1e6)}
         value={e.budgetMfcfa ?? ''} onChange={x => changer({ ...e, budgetMfcfa: x.target.value ? Number(x.target.value) : null })} /></label>
       <label className="evt-champ">Points de regroupement max<input type="number" min={1} placeholder={String(base.points_regroupement.nb_max)}

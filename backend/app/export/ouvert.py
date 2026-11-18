@@ -20,7 +20,9 @@ def collection(cx: sqlite3.Connection, *, synthetique: bool = False, licence: st
     lignes = cx.execute("""
         SELECT s.id, lon, lat, date(cree_le) AS date, type_depot, volume, volume_m3, statut, origine,
                (SELECT date(decide_le) FROM decisions WHERE signalement_id = s.id AND decision = 'confirmer'
-                ORDER BY id DESC LIMIT 1) AS confirme_le
+                ORDER BY id DESC LIMIT 1) AS confirme_le,
+               (SELECT COUNT(DISTINCT signalement_id) FROM decisions
+                WHERE cible_id = s.id AND decision = 'fusionner') AS signalements_rattaches
         FROM signalements s WHERE origine = ? AND (? OR statut = 'confirme') ORDER BY s.id
     """, (origine, synthetique))
     elements = []

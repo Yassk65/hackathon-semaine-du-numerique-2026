@@ -3,7 +3,7 @@
 - crée backend/.env avec un secret aléatoire s'il n'existe pas ;
 - initialise la base SQLite (mode WAL) ;
 - avec --seed : crée les 3 agents de démonstration (idempotent) ;
-- démarre uvicorn sur HOST:PORT (127.0.0.1:8000 par défaut).
+- démarre uvicorn sur HOST:PORT (127.0.0.1:8001 par défaut).
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def main() -> None:
         "app.main:create_app",
         factory=True,
         host=os.getenv("HOST", "127.0.0.1"),
-        port=int(os.getenv("PORT", "8000")),
+        port=int(os.getenv("PORT", "8001")),
         reload=args.reload,
         app_dir=str(BACKEND_DIR),
     )

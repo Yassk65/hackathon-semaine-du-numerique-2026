@@ -16,7 +16,7 @@ Choix faits sans validation préalable (règle : l'option la plus simple, notée
 ## Données et horodatage
 
 - Tous les horodatages (client et serveur) sont des entiers en **millisecondes epoch UTC**.
-- Les modèles MediaPipe (`public/models/*.tflite`, 4,8 Mo) sont commités. Le WASM (11 Mo) est
+- Les modèles MediaPipe (`public/models/*.tflite`, 8,6 Mo) sont commités. Le WASM (11 Mo) est
   recopié depuis `node_modules` par `scripts/copy-wasm.mjs` avant `dev`/`build` (non commité).
 - Seule la variante **SIMD** du WASM MediaPipe est servie/précachée (Chrome Android ≥ 91 la gère) ;
   cela divise par deux le volume précaché. Un navigateur sans SIMD n'aura que le masque manuel.
@@ -108,17 +108,59 @@ Choix faits sans validation préalable (règle : l'option la plus simple, notée
 
 ## Photo et floutage
 
-- Détection : une passe sur l'image entière réduite à 640 px, plus des passes sur tuiles qui se
-  chevauchent (3×3 pour les visages, 2×2 pour personnes et véhicules) afin de ne pas rater les petits
-  sujets lointains ; doublons fusionnés. Coût : environ 15 inférences, de l'ordre d'1 à 2 s sur un
-  téléphone milieu de gamme (à mesurer sur l'appareil cible).
-- Modèles : BlazeFace *short range* (pas de modèle « longue portée » officiel dans MediaPipe Tasks)
-  et EfficientDet-Lite0 int8 (COCO). Les visages lointains sont couverts par la boîte « personne ».
-  Seuil 0,3 ; marges : +30 % visages, +10 % personnes, +6 % véhicules. Délégué **CPU** (le GPU
-  échoue sur certains téléphones).
-- Masquage : visages et zones manuelles en **rectangle opaque** ; personnes et véhicules en
-  **pixellisation forte** (au plus ~6 blocs sur le petit côté). Véhicules : toute la boîte (plaques
-  comprises), pas de détecteur de plaques.
+- Modèles (révisés après retour terrain « le floutage rate visages et plaques ») :
+  **BlazeFace full range** (visages jusqu'à ~5 m, caméra arrière) et **EfficientDet-Lite2 int8**
+  (COCO : personnes, voitures, motos, camions, bus). La première version utilisait BlazeFace
+  *short range* (conçu pour les selfies, < 2 m) et EfficientDet-Lite0 : sur 21 photos de rue de
+  Ouagadougou (banc `frontend/bench/`), ils manquaient la plupart des visages à quelques mètres et
+  une bonne part des motos et voitures, et produisaient de grands faux « visages » dans le ciel.
+- Détection : image entière réduite à 640 px + tuiles qui se chevauchent (2×2 et 3×3 pour les
+  visages, 2×2 pour personnes/véhicules) ; doublons fusionnés. 19 inférences par photo.
+  Mesure : ~1,2 s par photo sur PC, **~5,5 s** avec le processeur bridé ×4 (ordre de grandeur d'un
+  Android milieu de gamme). L'écran affiche l'étape en cours (visages, personnes et véhicules, plaques).
+- Seuils : 0,35 visages, 0,25 objets ; marges : +30 % visages, +10 % personnes, +6 % véhicules,
+  +50 % plaques. Délégué **CPU** (le GPU échoue sur certains téléphones).
+- **Plaques** : MediaPipe ne fournit pas de détecteur de plaques. Ajout d'un détecteur par analyse
+  d'image (`src/photo/plates.ts`, sans modèle ni réseau) : contours verticaux des caractères,
+  regroupement, filtres de taille, proportions, contraste et nombre de transitions clair/sombre.
+  Il couvre les plaques lisibles même quand le véhicule n'est pas reconnu (gros plan sur l'arrière
+  d'une moto). Il peut masquer à tort une enseigne ou un texte (accepté : sur-masquer) et rater une
+  plaque floue, très inclinée ou très lointaine.
+- Masquage : visages, plaques et zones manuelles en **rectangle opaque** ; personnes et véhicules en
+  **pixellisation forte** (au plus ~6 blocs sur le petit côté), plaque comprise dans la boîte du
+  véhicule.
+- **Fermeture de l'app par Android pendant la photo** (constaté sur téléphone, « une fois sur 2 ») :
+  l'appareil photo du téléphone et la galerie sont d'autres applications ; Android met la PWA en
+  arrière-plan et, faute de mémoire, la ferme. Au retour, la page redémarre et la photo est perdue.
+  Réponses :
+  1. **Caméra intégrée** (`getUserMedia`, `src/photo/CameraCapture.tsx`) pour « Prendre une
+     photo » : viseur plein écran dans l'app, l'app reste au premier plan. L'image est lue
+     directement dans le flux vidéo (1920×1440 demandé, réduite à 1280 px) : aucun fichier original.
+     La caméra est coupée dès la photo prise. Qualité un peu inférieure à l'appareil photo natif
+     (pas de traitement HDR), suffisante pour un signalement. Si la caméra intégrée est refusée ou
+     absente : bouton « Appareil photo » (appareil du téléphone) en repli.
+  2. **Brouillon** sauvegardé en continu dans IndexedDB (`meta.draft` : type, volume, note, case
+     « à corriger », meilleure position GPS, photo **déjà floutée et validée**) et restauré à
+     l'ouverture de « Signaler » (30 min max ; position gardée si < 10 min). Bouton « Recommencer à
+     zéro ». Effacé à l'enregistrement.
+  3. **Reprise sans mot de passe** : juste avant d'ouvrir la galerie ou l'appareil photo du téléphone,
+     l'heure est notée (localStorage). Si l'app redémarre dans les **3 minutes**, elle revient sur le
+     signalement sans redemander le mot de passe (même logique que le verrouillage après 5 min
+     d'inactivité). Si l'app a survécu au sélecteur, la marque est effacée au retour : une fermeture
+     normale de l'app exige toujours le mot de passe (critère d'acceptation 2).
+  4. Les modèles de floutage sont **libérés de la mémoire** quand l'app passe en arrière-plan
+     (`releaseDetectors`), puis rechargés depuis le cache local à la photo suivante (~1 s).
+  Limite : pour la galerie, Android peut toujours fermer l'app ; la photo choisie est alors perdue et
+  l'agent doit la choisir à nouveau (message explicite), mais rien d'autre n'est perdu.
+- **Import depuis la galerie** (bouton « 🖼️ Importer », sans `capture`) en plus de l'appareil photo :
+  même pipeline (réduction 1280 px, floutage, réencodage sans EXIF). Les métadonnées de la photo
+  importée (date, GPS, appareil) ne sont **pas** utilisées : la position du signalement reste celle
+  du GPS au moment du signalement, et l'écran avertit l'agent de vérifier que la photo correspond au
+  lieu. Formats : ceux que Chrome sait décoder (JPEG, PNG, WebP ; HEIC selon l'appareil) ; sinon,
+  message d'erreur et enregistrement sans photo possible.
+- Limite assumée : aucune détection automatique n'est parfaite (visage de profil, contre-jour, sujet
+  très lointain, plaque dans l'ombre). L'aperçu éditable reste la garantie finale et l'écran invite
+  l'agent à le vérifier avant de valider.
 - L'image de travail non floutée (≤ 1280 px) reste **en mémoire uniquement pendant l'édition**
   (nécessaire pour pouvoir retirer une zone) ; elle est effacée (`canvas.width = 0`) à la validation,
   à l'abandon ou en quittant l'écran. Le `File` d'origine n'est pas conservé (`input.value = ""`),
@@ -137,9 +179,29 @@ Choix faits sans validation préalable (règle : l'option la plus simple, notée
 
 ## PWA et hors ligne
 
-- Stratégie `injectManifest` (service worker TypeScript `src/sw.ts`) : précache de l'app shell, des
-  icônes, du manifeste, des 2 modèles et du WASM SIMD (~16 Mo au total, téléchargés à la 1re visite).
-  `clientsClaim()` : l'app fonctionne hors ligne dès la première visite, sans rechargement.
+- Stratégie `injectManifest` (service worker TypeScript `src/sw.ts`) en **deux étages** :
+  1. Précache Workbox de l'**app shell seulement** (~570 Ko) : installation rapide, l'app s'ouvre
+     hors ligne dès la 1re visite (`clientsClaim()`).
+  2. Fichiers lourds du floutage (WASM SIMD + 2 modèles, **19,1 Mo**) téléchargés **par la page**
+     dans un cache dédié (`laabal-assets-v1`, `src/offline/assets.ts`), servis ensuite par le service
+     worker. Pourquoi : le précache Workbox télécharge tout pendant l'installation du service worker,
+     sans progression visible ; sur réseau lent, l'installation peut être abandonnée et tout est à
+     refaire. Constaté sur téléphone (« lent ou planté »).
+- Téléchargement des fichiers lourds : barre de progression (Mo et %) sur la connexion, l'accueil et
+  l'écran verrouillé ; vérification de la taille et du SHA-256 de chaque fichier ; détection de
+  blocage (30 s sans octet) ; reprise **fichier par fichier** (un fichier interrompu est repris
+  depuis le début, les fichiers complets sont gardés) ; nouvel essai automatique 10 s, 20 s, 40 s…
+  (plafond 2 min) et au retour du réseau, plus un bouton « Reprendre ». Badge « ✓ Prêt hors ligne »
+  sur l'accueil quand tout est en cache. Pas de reprise à l'octet près (Range) : le plus gros fichier
+  fait 11 Mo.
+- URL versionnées (`?rev=<sha256>`) figées au build : une mise à jour qui change un modèle le
+  retélécharge, et les anciennes versions sont supprimées. Les appareils déjà installés avec la
+  version précédente (modèles dans le précache Workbox) retéléchargent les 19 Mo une fois.
+- Photo avant la fin du téléchargement : si le réseau est là, l'app termine d'abord le téléchargement
+  (progression affichée dans l'écran photo). Sans réseau : pas de blocage, message « Modèles de
+  floutage pas encore téléchargés », les plaques restent détectées (analyse d'image sans modèle) et
+  le masque manuel est disponible.
+- Écran de chargement statique dans `index.html` (logo + roue) affiché avant le démarrage de React.
 - Mise à jour : mode `prompt`. Une bannière « Nouvelle version disponible » attend l'accord de
   l'agent (on n'interrompt pas une saisie). La base IndexedDB n'est jamais touchée par le service
   worker ; les évolutions de schéma passent par `db.version(n)` de Dexie.

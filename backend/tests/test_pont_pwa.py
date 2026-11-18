@@ -147,3 +147,91 @@ def test_base_absente(tmp_path):
     cx = db.connecter(tmp_path / "p.sqlite")
     b = synchroniser(cx, Ingesteur(cx, charger()), tmp_path / "absente.db", tmp_path)
     assert "introuvable" in b["message"]
+
+
+# ---------------------------------------------------------------------------------------------- mode HTTP (PWA déployée)
+
+CLE = "cle-partagee-de-test-" + "z" * 20
+
+
+def _pwa_http(base, photos, cle=CLE):
+    """Simule les routes /api/pont/* de pwa/backend/app/pont.py, sur la même base SQLite."""
+    import json as _json
+
+    import httpx
+
+    def repondre(req: httpx.Request) -> httpx.Response:
+        if req.headers.get("X-Pont-Cle") != cle:
+            return httpx.Response(401, json={"detail": "cle_pont_invalide"})
+        c = sqlite3.connect(base)
+        c.row_factory = sqlite3.Row
+        try:
+            chemin = req.url.path
+            if req.method == "GET" and chemin == "/api/pont/reports":
+                lignes = []
+                for r in c.execute("SELECT * FROM reports ORDER BY received_at"):
+                    d = {k: r[k] for k in r.keys() if k not in ("agent_id", "photo_path")}
+                    d["flags"] = _json.loads(d["flags"])
+                    d["photo_disponible"] = r["photo_path"] is not None
+                    lignes.append(d)
+                return httpx.Response(200, json={"reports": lignes})
+            if req.method == "GET" and chemin.endswith("/photo"):
+                fichier = photos / f"{chemin.split('/')[-2]}.jpg"
+                return httpx.Response(200, content=fichier.read_bytes(), headers={"content-type": "image/jpeg"}) \
+                    if fichier.exists() else httpx.Response(404, json={"detail": "photo_absente"})
+            if req.method == "POST" and chemin == "/api/pont/statuts":
+                for s in _json.loads(req.content)["statuts"]:
+                    c.execute("UPDATE reports SET status = ? WHERE id = ?", (s["status"], s["id"]))
+                    d = s["decision"]
+                    if d and not c.execute("SELECT 1 FROM report_decisions WHERE report_id=? AND decided_at=?",
+                                           (s["id"], d["decided_at"])).fetchone():
+                        c.execute("INSERT INTO report_decisions (report_id, team, decided_at, decision, reason) "
+                                  "VALUES (?,?,?,?,?)", (s["id"], d["team"], d["decided_at"], d["decision"], d["reason"]))
+                c.commit()
+                return httpx.Response(200, json={"mis_a_jour": 1, "inconnus": []})
+            return httpx.Response(404, json={"detail": "Not Found"})
+        finally:
+            c.close()
+
+    return httpx.Client(base_url="https://pwa.example.test", transport=httpx.MockTransport(repondre))
+
+
+def test_mode_http_aller_photo_retour(env):
+    from app.ingest.pont_pwa import SourceHttp
+
+    pwa, base, photos, cx, ing = env
+    rid = _rapport(pwa, photos)
+    source = lambda: SourceHttp("https://pwa.example.test", CLE, client=_pwa_http(base, photos))  # noqa: E731
+    b = synchroniser(cx, ing, maintenant_ms=MS, source=source())
+    assert b["mode"] == "http" and b["transferes"] == 1 and b["photos"] == 1 and b["erreurs"] == 0
+    s = cx.execute("SELECT origine, statut FROM signalements WHERE id = ?", (rid,)).fetchone()
+    assert s["origine"] == "terrain"
+    dec.decider(cx, rid, dec.Decision(decision="confirmer", motif="Vu sur place", equipe="Laabal 3"), MAINTENANT)
+    b = synchroniser(cx, ing, maintenant_ms=MS, source=source())
+    assert b["deja_transferes"] == 1 and b["statuts_renvoyes"] == 1
+    pwa_cx = sqlite3.connect(base)
+    assert pwa_cx.execute("SELECT status FROM reports WHERE id = ?", (rid,)).fetchone()[0] == "confirme"
+    assert pwa_cx.execute("SELECT team FROM report_decisions WHERE report_id = ?", (rid,)).fetchall() == [("Laabal 3",)]
+    assert synchroniser(cx, ing, maintenant_ms=MS, source=source())["statuts_renvoyes"] == 0
+
+
+def test_mode_http_cle_refusee(env):
+    from app.ingest.pont_pwa import ErreurPont, SourceHttp
+
+    pwa, base, photos, cx, ing = env
+    _rapport(pwa, photos)
+    with pytest.raises(ErreurPont, match="clé refusée"):
+        synchroniser(cx, ing, maintenant_ms=MS,
+                     source=SourceHttp("https://pwa.example.test", "mauvaise", client=_pwa_http(base, photos)))
+
+
+def test_mode_http_choisi_par_la_configuration(env, monkeypatch):
+    from app.ingest import pont_pwa
+
+    *_, cx, ing = env
+    monkeypatch.setenv("OUAGA_PWA_URL", "https://pwa.example.test/")
+    monkeypatch.delenv("OUAGA_PWA_CLE", raising=False)
+    assert pont_pwa.config_http() == ("https://pwa.example.test", "")
+    b = synchroniser(cx, ing)
+    assert b["mode"] == "http" and "OUAGA_PWA_CLE" in b["message"]
+    assert pont_pwa.etat(cx)["mode"] == "http"

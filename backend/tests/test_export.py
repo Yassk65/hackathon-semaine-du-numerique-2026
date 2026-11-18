@@ -39,6 +39,7 @@ def test_jeux(connexion):
     assert point["properties"] == {
         "id": "terrain-confirme", "date": "2026-11-10", "type_depot": "menager", "volume": "sac",
         "volume_m3": 0.05, "statut": "confirme", "origine": "terrain", "confirme_le": "2026-11-12",
+        "signalements_rattaches": 0,
     }
     fictifs = collection(connexion, synthetique=True)
     assert fictifs["metadata"]["nombre"] == 5

@@ -1,0 +1,60 @@
+# Calage provisoire sur cibles fictives. Validation terrain requise.
+avertissement: Calage provisoire sur cibles fictives. Validation terrain requise.
+origine: estimee
+statut: provisoire
+date: '2026-11-18T10:55:23.641649+00:00'
+plan_id: 1
+scenario: reference
+graine: 42
+essais_initiaux: 30
+iterations: 20
+surface_km2: 526.389
+surcharges:
+  abonnement:
+    sensibilite_distance: 0.5077951085339846
+    vitesse_adoption: 0.04019567807245092
+    propension_depot_sauvage: 0.25345120177756
+intervalles_p05_p95:
+  sensibilite_distance:
+  - 0.34092866091510576
+  - 0.6884617740159905
+  vitesse_adoption:
+  - 0.021311402070476073
+  - 0.07316929648681532
+  propension_depot_sauvage:
+  - 0.22265211776310692
+  - 0.2966228780933821
+ecart_normalise_reference: 1.1797830487691554
+ecart_normalise_cale: 0.01976625973868659
+validation_substitut_points_reserves: 6
+observations:
+- indicateur: taux_abonnement
+  jour: 7
+  valeur: 0.38
+  echelle: 0.03
+  ecart_type: 0.01
+  statut: provisoire
+  source: à mesurer sur le terrain
+  reference_simulee: 0.39
+  valeur_simulee: 0.38
+  rmse_substitut: 0.0036387739235575114
+- indicateur: taux_abonnement
+  jour: 90
+  valeur: 0.32
+  echelle: 0.03
+  ecart_type: 0.015
+  statut: provisoire
+  source: à mesurer sur le terrain
+  reference_simulee: 0.344
+  valeur_simulee: 0.319
+  rmse_substitut: 0.0026766009044321072
+- indicateur: depotoirs_confirmes_km2
+  jour: 90
+  valeur: 12.0
+  echelle: 3.0
+  ecart_type: 1.0
+  statut: provisoire
+  source: à mesurer sur le terrain
+  reference_simulee: 17.55166435750597
+  valeur_simulee: 12.023431509758122
+  rmse_substitut: 1.9838382686413445

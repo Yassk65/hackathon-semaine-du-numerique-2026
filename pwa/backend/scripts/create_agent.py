@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -52,7 +53,8 @@ def main() -> None:
     sub.add_parser("list")
     args = parser.parse_args()
 
-    ensure_env()
+    if not os.environ.get("JWT_SECRET"):
+        ensure_env()
     settings = load_settings()
     init_db(settings.db_path)
     conn = connect(settings.db_path)

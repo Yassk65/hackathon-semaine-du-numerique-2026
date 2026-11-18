@@ -1,0 +1,144 @@
+{
+ "demande": {
+  "methode": "open_buildings",
+  "origine": "estimee",
+  "mailles": 5553,
+  "population": 2700000,
+  "volume_m3_j": 4050.0,
+  "volume_precollecte_m3_j": 1620.0,
+  "batiments": 1318798,
+  "surface_batie_m2": 71353537,
+  "source_bati": {
+   "jeu": "Google Open Buildings v3",
+   "fichier": "open_buildings_2026-11-18.npz",
+   "confiance_min": 0.7,
+   "aire_m2": [
+    12.0,
+    600.0
+   ],
+   "licence": "CC BY 4.0 / ODbL 1.0"
+  },
+  "perimetre": "osm",
+  "reseau": "routes_2026-11-18.graphml"
+ },
+ "indicateurs": {
+  "population": 2700000,
+  "production_t_j": 1620.0,
+  "precollecte_t_j": 648.0,
+  "collecte_t_j": 608.7,
+  "couverture_precollecte": 0.939,
+  "points": 150,
+  "points_nouveaux": 0,
+  "camions_disponibles": 30,
+  "camions_utilises_max": 26,
+  "km_j": 2671.0,
+  "cout_j_fcfa": 3841670,
+  "cout_mensuel_fcfa": 115250100,
+  "budget_mensuel_fcfa": 450000000.0,
+  "cout_par_tonne_fcfa": 6312,
+  "depotoirs_confirmes": 0
+ },
+ "duree_s": 23.16,
+ "chrono": {
+  "demande": 0.34,
+  "ia_prediction": 0.0,
+  "ia_candidats": 0.0,
+  "candidats": 0.25,
+  "placement": 3.86,
+  "tournees": 12.95,
+  "geometrie": 5.75
+ },
+ "controles": [
+  [
+   "Capacité des points respectée",
+   true,
+   "remplissage max 100%"
+  ],
+  [
+   "Capacité des camions respectée",
+   true,
+   "aucune charge à bord au-delà de la capacité"
+  ],
+  [
+   "Aucun camion en panne affecté",
+   true,
+   "26 utilisés / 30 disponibles"
+  ],
+  [
+   "Aucun tronçon fermé emprunté",
+   true,
+   "0 tronçon(s) fermé(s)"
+  ],
+  [
+   "Durée de travail respectée",
+   true,
+   "max 7.97 h / 8 h"
+  ],
+  [
+   "Budget mensuel respecté",
+   true,
+   "115.3 M / 450.0 M FCFA"
+  ],
+  [
+   "Tous les besoins servis",
+   false,
+   "16 besoin(s) non servi(s), voir la liste"
+  ],
+  [
+   "Temps de calcul < 30 s",
+   true,
+   "23.2 s"
+  ]
+ ],
+ "zones": {
+  "Zone synthétique 05": {
+   "population": 199365,
+   "points": 13
+  },
+  "Zone synthétique 01": {
+   "population": 87488,
+   "points": 6
+  },
+  "Zone synthétique 09": {
+   "population": 71736,
+   "points": 5
+  },
+  "Zone synthétique 06": {
+   "population": 450984,
+   "points": 25
+  },
+  "Zone synthétique 02": {
+   "population": 339190,
+   "points": 19
+  },
+  "Zone synthétique 10": {
+   "population": 192936,
+   "points": 11
+  },
+  "Baskuy": {
+   "population": 484217,
+   "points": 27
+  },
+  "Zone synthétique 03": {
+   "population": 184517,
+   "points": 12
+  },
+  "Zone synthétique 11": {
+   "population": 139268,
+   "points": 9
+  },
+  "Zone synthétique 08": {
+   "population": 246906,
+   "points": 14
+  },
+  "Zone synthétique 04": {
+   "population": 61851,
+   "points": 4
+  },
+  "Zone synthétique 12": {
+   "population": 77452,
+   "points": 5
+  }
+ },
+ "non_servis": 16
+}

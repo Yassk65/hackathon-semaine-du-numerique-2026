@@ -1,0 +1,481 @@
+<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>RAPPORT_FINAL</title><style>
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1f2937; }
+h1 { font-size: 22pt; color: #0f3d2e; margin: 0 0 4mm; }
+h2 { font-size: 14.5pt; color: #0f3d2e; border-bottom: 1.5px solid #0f3d2e; padding-bottom: 1mm; margin-top: 8mm;
+     break-after: avoid; }
+h3 { font-size: 11.5pt; color: #14532d; margin-top: 5mm; break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+table { border-collapse: collapse; width: 100%; margin: 3mm 0; font-size: 9pt; break-inside: avoid; }
+th, td { border: 1px solid #d1d5db; padding: 1.2mm 2mm; vertical-align: top; }
+th { background: #ecfdf5; text-align: left; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #f3f4f6; padding: 0 1mm; }
+pre { background: #f3f4f6; padding: 2mm; font-size: 8.5pt; white-space: pre-wrap; }
+img { max-width: 100%; display: block; margin: 3mm auto; break-inside: avoid; }
+figure { margin: 3mm 0; break-inside: avoid; } figcaption { font-size: 8.5pt; color: #6b7280; text-align: center; }
+blockquote { border-left: 3px solid #10b981; margin: 3mm 0; padding: 1mm 4mm; background: #f0fdf4; }
+.page-break { break-before: page; }
+</style></head><body><h1 id="assainissement-de-ouaga-rapport-final">Assainissement de Ouaga — rapport final</h1>
+<p><strong>Outil libre d'aide à la décision pour la gestion des déchets de Ouagadougou : du signalement des dépotoirs sauvages à la planification de leur collecte.</strong></p>
+<p>Hackathon Semaine du numérique 2026 · rapport généré le 18 novembre 2026 · code sous licence MIT, données proposées sous ODbL 1.0.</p>
+<blockquote>
+<p><strong>Lire ce rapport.</strong> Chaque chiffre provient d'une exécution réelle de l'outil sur ce poste le 18/11/2026 (commandes indiquées). Trois natures de données sont distinguées partout : <strong>terrain</strong> (observé), <strong>estimée</strong> (calculée par le modèle) et <strong>synthétique</strong> (fictive, pour la démonstration). Les paramètres de départ (flotte, budget, production par habitant…) sont <strong>provisoires, à confirmer avec la mairie</strong>.</p>
+</blockquote>
+<h2 id="1-resume">1. Résumé</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Problème</strong></td>
+<td>Une partie des déchets de Ouagadougou finit en dépôts sauvages, souvent au bord des caniveaux. La collecte repose sur des acteurs multiples (ménages, pré-collecteurs, mairie, brigade Laabal) et sur un site de traitement unique, le CTVD de Polesgo.</td>
+</tr>
+<tr>
+<td><strong>Réponse</strong></td>
+<td>Une chaîne complète <strong>CAPTURER → SYNCHRONISER → VÉRIFIER → PLANIFIER → SIMULER → DÉCIDER</strong> : application de signalement hors connexion avec floutage sur le téléphone, file de vérification Laabal, plan de collecte (points de regroupement et tournées) recalculé en direct, simulation multi-acteurs sur 90 jours, jeu de données ouvert.</td>
+</tr>
+<tr>
+<td><strong>Données</strong></td>
+<td>Réseau routier OpenStreetMap (≈ 84 000 nœuds) ; <strong>1 707 512 bâtiments Google Open Buildings</strong> dans l'emprise de la commune (confiance ≥ 0,70), dont <strong>1 318 798</strong> retenus pour répartir la population.</td>
+</tr>
+<tr>
+<td><strong>Plan de référence</strong></td>
+<td>150 points de regroupement, <strong>≈ 610 t/jour</strong> collectées sur 1 620 t produites, 26 camions sur 30, 2 671 km/jour, 6 312 FCFA/t, <strong>20 à 23 s</strong> de calcul pour toute la ville.</td>
+</tr>
+<tr>
+<td><strong>Épreuve du jury</strong></td>
+<td>Répétition automatique : <strong>11/11 étapes réussies en 74 s</strong> — 40/40 pièges traités comme attendu ; crise (5 bennes en panne + pluies + voie revêtue fermée + quartier de 30 000 habitants) recalculée en <strong>18,4 s</strong> avec contrôles verts.</td>
+</tr>
+<tr>
+<td><strong>Livrables</strong></td>
+<td>PWA terrain, plateforme et tableau de bord, jeu GeoJSON ouvert (7 fichiers + <code>datapackage.json</code>), vidéo de 3 min (<code>livrables/demo-3min.mp4</code>), ce rapport.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-contexte">2. Contexte</h2>
+<p><strong>Filière.</strong> Les ménages abonnés remettent leurs déchets à des <strong>pré-collecteurs</strong> (charrettes, tricycles, camionnettes) qui les déposent dans des <strong>centres de collecte / points de regroupement</strong>. Des camions de la mairie ou de prestataires les transportent ensuite au <strong>CTVD de Polesgo</strong>, unique site de traitement de la ville, à l'extrême nord et souvent difficile d'accès en saison des pluies. Les taux d'abonnement ont toujours été bas (de l'ordre de 15 % des ménages dans un secteur étudié en 2010) : les non-abonnés brûlent, enfouissent ou déposent leurs déchets dans la nature.</p>
+<p><strong>Brigade Laabal.</strong> Unité civique placée sous l'autorité du ministère de la Sécurité, créée par décret le 18 juin 2025 et opérationnelle depuis le 7 août 2025 (« laabal » : droiture, probité en fulfuldé). Elle sensibilise d'abord, sanctionne en cas de refus ou de récidive, et impose des travaux d'intérêt communautaire (curage de caniveaux). Dans l'outil, elle <strong>vérifie les signalements sur le terrain</strong> et décide de leur sort ; dans la simulation, elle priorise les alertes, vérifie et nettoie les petits dépôts.</p>
+<p><strong>Contrainte du défi.</strong> Le jury injecte des signalements piégés et change les paramètres (panne de camions, saison des pluies, nouveau quartier) : le plan doit se recalculer et rester <strong>cohérent</strong>.</p>
+<h2 id="3-architecture">3. Architecture</h2>
+<table>
+<thead>
+<tr>
+<th>Brique</th>
+<th>Technologie</th>
+<th>Rôle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PWA terrain (<code>pwa/</code>)</td>
+<td>React + TypeScript, Workbox, Dexie (IndexedDB), MediaPipe ; backend FastAPI + SQLite</td>
+<td>Signaler hors connexion, flouter sur le téléphone, synchroniser sans doublon, afficher la décision Laabal</td>
+</tr>
+<tr>
+<td>Pont (<code>ingest/pont_pwa.py</code>)</td>
+<td>HTTP avec clé partagée, toutes les 10 s</td>
+<td>Rapatrier les signalements et photos ; renvoyer statuts et décisions</td>
+</tr>
+<tr>
+<td>Plateforme (<code>backend/</code>)</td>
+<td>Python 3.13, FastAPI, Pydantic v2, SQLite WAL</td>
+<td>Ingestion et contrôles, file Laabal, plan, simulation, IA, exports</td>
+</tr>
+<tr>
+<td>Planificateur (<code>plan/</code>)</td>
+<td>osmnx + scipy (graphe local), OR-Tools (placement, tournées)</td>
+<td>Demande, candidats, points, tournées, contrôles de cohérence</td>
+</tr>
+<tr>
+<td>Simulation (<code>sim/</code>)</td>
+<td>NumPy vectorisé, graine fixe</td>
+<td>90 jours × 5 tirages en ≈ 3 s, KPI avec P10–P90</td>
+</tr>
+<tr>
+<td>Tableau de bord (<code>apps/dashboard/</code>)</td>
+<td>React + MapLibre GL</td>
+<td>Carte, file Laabal, tournées, événements en direct, simulation, plans imprimables</td>
+</tr>
+<tr>
+<td>Paramètres (<code>params/</code>)</td>
+<td>YAML unique + scénarios en surcharge, schéma généré</td>
+<td>Source de vérité documentée (unité, source, statut)</td>
+</tr>
+</tbody>
+</table>
+<p>Tout fonctionne <strong>sans service distant</strong> : graphe routier en cache, modèles de floutage préchargés, fond de carte hors ligne de secours. Une seule commande lance la démonstration (<code>.\demo.ps1</code>).</p>
+<p><img alt="Tournées de collecte recalculées en direct (5 camions en panne, pluies, quartier ajouté en orange)" src="figures/controles-crise.png" /></p>
+<h2 id="4-donnees-et-licences">4. Données et licences</h2>
+<table>
+<thead>
+<tr>
+<th>Donnée</th>
+<th>Source</th>
+<th>Usage</th>
+<th>Nature</th>
+<th>Licence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Réseau routier, contour de la commune, lieux (écoles, santé, marchés)</td>
+<td>OpenStreetMap, extraction du 18/11/2026</td>
+<td>Graphe de calcul, périmètre, lieux sensibles</td>
+<td>terrain</td>
+<td>ODbL</td>
+</tr>
+<tr>
+<td>Bâtiments</td>
+<td><strong>Google Open Buildings v3</strong>, variante « points », tuile S2 <code>0e3</code></td>
+<td>Répartition de la population</td>
+<td>terrain → estimée</td>
+<td>CC BY 4.0 ou ODbL</td>
+</tr>
+<tr>
+<td>Population totale</td>
+<td>Ordre de grandeur RGPH 2019 projeté (2,7 M hab.)</td>
+<td>Calage de la demande</td>
+<td>estimée, provisoire</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Signalements de démonstration</td>
+<td>Générateur <code>app.synth</code> (graine fixe)</td>
+<td>Démo, pièges</td>
+<td><strong>synthétique</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>Paramètres (flotte, budget, coûts, comportements)</td>
+<td><code>params/base.yaml</code></td>
+<td>Plan et simulation</td>
+<td>provisoire</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Intégration d'Open Buildings.</strong> Le script <code>data/prepare/fetch_open_buildings.py</code> télécharge (de façon reprenable) la variante « points » de la tuile couvrant Ouagadougou : <strong>366 Mo au lieu de 1 348 Mo</strong> pour la variante polygones, avec exactement les colonnes utiles (centroïde, surface, confiance). Sur 14 203 444 bâtiments de la tuile, <strong>1 707 512</strong> tombent dans l'emprise de la commune avec une confiance ≥ 0,70 (surface bâtie : 82,8 km², surface médiane : 29,4 m²). Le planificateur retient ceux d'au moins 12 m² situés dans le contour OSM de la commune (<strong>1 318 798</strong>) et plafonne le poids de chaque bâtiment à 600 m² pour ne pas surestimer la population des grands bâtiments non résidentiels (marchés, entrepôts). La population provisoire est répartie au prorata de cette surface sur des mailles de 300 m (5 553 mailles).</p>
+<p><strong>Effet sur le plan de référence</strong> (même population totale, mêmes paramètres) :</p>
+<table>
+<thead>
+<tr>
+<th>Indicateur</th>
+<th style="text-align: right;">Proxy voirie OSM (avant)</th>
+<th style="text-align: right;">Bâti Open Buildings (après)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Population de la zone centrale (Baskuy)</td>
+<td style="text-align: right;">313 425</td>
+<td style="text-align: right;"><strong>484 217</strong> (+54 %)</td>
+</tr>
+<tr>
+<td>Points de regroupement à Baskuy</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;"><strong>27</strong></td>
+</tr>
+<tr>
+<td>Population de la zone synthétique 06</td>
+<td style="text-align: right;">313 547</td>
+<td style="text-align: right;">450 984 (+44 %)</td>
+</tr>
+<tr>
+<td>Population des zones périphériques (01, 04, 09, 12)</td>
+<td style="text-align: right;">431 369</td>
+<td style="text-align: right;">298 527 (−31 %)</td>
+</tr>
+<tr>
+<td>Collecte planifiée</td>
+<td style="text-align: right;">613,0 t/j</td>
+<td style="text-align: right;">608,7 t/j</td>
+</tr>
+<tr>
+<td>Kilomètres par jour</td>
+<td style="text-align: right;">2 830</td>
+<td style="text-align: right;">2 671 (−5,6 %)</td>
+</tr>
+<tr>
+<td>Coût par tonne</td>
+<td style="text-align: right;">6 626 FCFA</td>
+<td style="text-align: right;">6 312 FCFA</td>
+</tr>
+<tr>
+<td>Besoins non servis listés</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">16</td>
+</tr>
+</tbody>
+</table>
+<p>La voirie surestimait les quartiers périphériques, où les rues sont tracées mais peu bâties ; le bâti réel concentre la population au centre, où le plan place désormais davantage de points. Le temps de calcul est maîtrisé : l'agrégation par maille est mise en cache (0,3 s par recalcul, 3 s au premier calcul après démarrage).</p>
+<p><strong>Limite assumée : les arrondissements.</strong> Aucune limite officielle d'arrondissement n'existe en données ouvertes (OSM les classe « à faire »). L'outil utilise une <strong>grille synthétique 4×3</strong> dont la case centrale porte le nom de Baskuy ; elle est étiquetée comme telle partout (carte, plans imprimables, jeu ouvert). Il suffit de déposer des limites vérifiées dans <code>data/zone/arrondissements.geojson</code> pour la remplacer, sans changer de code.</p>
+<h2 id="5-application-terrain-et-vie-privee">5. Application terrain et vie privée</h2>
+<ul>
+<li><strong>Hors connexion de bout en bout</strong> : application préchargée par le service worker (code, WASM, modèles), signalement enregistré dans IndexedDB, synchronisation automatique au retour du réseau (Background Sync, avec repli à l'ouverture), identifiant UUID créé sur le téléphone : un renvoi ne crée <strong>jamais de doublon</strong>.</li>
+<li><strong>Floutage sur le téléphone, avant tout stockage</strong> : visages (BlazeFace full range), personnes et véhicules (EfficientDet-Lite2), plaques (analyse d'image dédiée, MediaPipe n'ayant pas de détecteur de plaques), sur l'image entière et sur des tuiles qui se chevauchent, puis aperçu modifiable au doigt. L'image est réencodée (EXIF supprimés) ; l'original n'est jamais écrit dans IndexedDB ni envoyé, et le serveur refuse toute photo contenant des EXIF.</li>
+<li>Sur la photo de rue de la démonstration : <strong>20 zones masquées</strong> (1 visage, 11 personnes, 7 véhicules, 1 plaque), entièrement hors ligne.</li>
+<li>Le nom et l'identifiant de l'agent ne quittent jamais la PWA ; la plateforme ne connaît qu'un identifiant d'appareil.</li>
+</ul>
+<p><img alt="Floutage hors ligne sur le téléphone" src="figures/pwa-floutage.png" /></p>
+<h2 id="6-verification-et-pieges">6. Vérification et pièges</h2>
+<p>Tous les signalements (PWA, imports GeoJSON, CSV ou Excel via l'import intelligent) passent par <strong>le même circuit</strong> : <code>REÇU → À VÉRIFIER → CONFIRMER / FUSIONNER / REJETER</code>.</p>
+<ul>
+<li><strong>Contrôles automatiques et déterministes</strong> : GeoJSON ou champs mal formés (rejet journalisé, sans plantage), coordonnées invalides ou hors de la commune, date future ou trop ancienne, précision GPS insuffisante, volume aberrant, renvoi d'un identifiant déjà reçu, <strong>vitesse impossible</strong> entre deux signalements d'un même appareil, rafale, doublon probable (distance et fenêtre de temps paramétrées), photo répétée.</li>
+<li><strong>Décision humaine obligatoire</strong> : le score de priorité trie la file Laabal, il ne valide jamais. Un doublon est signalé, jamais fusionné en silence. Seuls les dépotoirs <strong>confirmés</strong> entrent dans les tournées.</li>
+<li><strong>Résultat</strong> : les 40 cas de <code>tests/fixtures/pieges/</code> (générés par <code>app.synth</code>) sont tous traités comme attendu ; un fichier GeoJSON tronqué est déclaré illisible sans arrêter la plateforme.</li>
+</ul>
+<p><img alt="File de vérification Laabal, filtre « suspects »" src="figures/file-laabal.png" /></p>
+<h2 id="7-plan-de-gestion">7. Plan de gestion</h2>
+<ol>
+<li><strong>Demande</strong> par maille de 300 m (section 4), avec la part pré-collectée selon le taux d'abonnement (40 % par hypothèse).</li>
+<li><strong>Candidats</strong> : emplacements accessibles aux camions sur le graphe routier, espacés de 400 m ; candidats supplémentaires par <strong>clustering</strong> (HDBSCAN puis K-moyennes contraintes) dans un quartier ajouté.</li>
+<li><strong>Placement</strong> des points de regroupement : couverture et p-médiane sous contraintes de capacité (30 m³) et de portée des charrettes (1,5 km), par arrondissement, OR-Tools CP-SAT à durée limitée avec <strong>repli glouton + amélioration locale</strong>.</li>
+<li><strong>Calendrier</strong> de vidage (tous les 2 jours) équilibré entre les jours du cycle.</li>
+<li><strong>Tournées</strong> : problème de tournées avec capacités et voyages multiples vers le CTVD, OR-Tools Routing à durée limitée et démarrage à chaud, repli plus proche voisin + 2-opt. Les routes barrées sur la carte sont retirées du graphe ; en saison des pluies, <strong>toutes les voies ralentissent</strong> (−20 % par défaut, réglable) et les voies non revêtues sont en plus pénalisées (×3, réglable) ou déclarées impraticables.
+   - <strong>Points ajoutés par l'opérateur</strong> : un point de regroupement placé à la main sur la carte est <strong>imposé</strong> au placement (CP-SAT et repli glouton) ; la demande et les tournées se réorganisent autour de lui.</li>
+<li><strong>Stabilité</strong> : pénalité de changement par rapport au plan précédent, différence avant/après affichée (points conservés, ajoutés, retirés).</li>
+<li><strong>Contrôles de cohérence</strong> après chaque calcul : capacités des points et des camions, aucun camion en panne affecté, aucun tronçon fermé emprunté (vérifié a posteriori sur les arcs parcourus), durée de travail, budget mensuel, temps de calcul &lt; 30 s, et <strong>besoins non servis listés avec leur raison</strong> (le plan reste exécutable quand les moyens manquent).</li>
+</ol>
+<p><img alt="Contrôles de cohérence du plan de référence" src="figures/controles-reference.png" /></p>
+<h2 id="8-simulation-multi-acteurs">8. Simulation multi-acteurs</h2>
+<p>Pas journalier, graine fixe, 90 jours × 5 tirages (≈ 3 s pour toute la ville) ; détail dans <code>docs/SIMULATION.md</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Acteur</th>
+<th>Comportements modélisés</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ménages (agrégés par voisinage de point)</td>
+<td>Production modulée (socio-économie, pluies, fêtes) ; abonnement qui dépend du prix, de la distance, de la régularité observée et du voisinage ; dépôt sauvage plus probable si le point est loin, saturé, non surveillé ou près d'un dépotoir abandonné</td>
+</tr>
+<tr>
+<td>Pré-collecteurs</td>
+<td>Parc mixte, capacité × rotations, détours vers les points voisins si le point est plein, rentabilité</td>
+</tr>
+<tr>
+<td>Brigade Laabal</td>
+<td>File priorisée (volume, lieux sensibles OSM à moins de 150 m, fiabilité de la source), vérification, nettoyage des petits dépôts, pièges signalés</td>
+</tr>
+<tr>
+<td>Mairie</td>
+<td>Pannes et maintenance, réserve et location, budget avec mode économie, fréquences dynamiques</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Indicateurs de la simulation, avec bandes P10–P90" src="figures/simulation.png" /></p>
+<p><strong>Moteur multi-acteurs Mesa et comparaison de scénarios.</strong> Un second moteur (<code>backend/app/simulation_mesa/</code>) implémente explicitement les six agents de la spécification avec Mesa 3 : <code>MenageGroupAgent</code> (production, abonnement révisé chaque semaine selon le tarif, la distance au point et la qualité de service observée, dépôts sauvages des non-abonnés), <code>PreCollecteurAgent</code> (capacité, rotations, rentabilité mensuelle), <code>PointRegroupementAgent</code> (stock, saturation à 80 %, débordement), <code>CamionAgent</code> (capacité, voyages, pannes aléatoires ou imposées), <code>BrigadeLaabalAgent</code> (résorption selon capacité, renfort de crise) et <code>MairieAgent</code> (affectation de la flotte, mode économie budgétaire, location). Les événements (panne, pluies, nouveau quartier, coupe budgétaire / flotte réduite) s'appliquent en cours de simulation ; le bilan matière est contrôlé chaque jour (écart nul dans les tests). Sur Baskuy (491 295 habitants estimés, 5 tirages × 90 jours), un calcul prend <strong>1,4 s</strong> : avec une panne au jour 10 et des pluies des jours 20 à 60, la collecte atteint 7 699 t [P10–P90 : 7 630–7 763] ; sans les pluies, elle monte à 8 132 t (+5,6 %) et le coût par tonne baisse de 12,2 %. La page <strong>Comparer des scénarios</strong> permet de figer un résultat (B) et de le comparer au scénario actif (A), avec les volumes non servis par motif exact ; elle reste démontrable avec un jeu factice étiqueté « synthétique » si l'API est arrêtée.</p>
+<h2 id="9-intelligence-artificielle-assistance-jamais-decision">9. Intelligence artificielle (assistance, jamais décision)</h2>
+<ul>
+<li><strong>Diagnostic de crise</strong> déterministe et chiffré : sur la crise de la répétition, « 231 t/jour ne peuvent pas être enlevées (53 points touchés) ; 1 point de regroupement n'est plus accessible aux camions », avec la perte de capacité due aux 5 camions en panne.</li>
+<li><strong>Arbitrage multi-objectif NSGA-II</strong> (tonnage, risque sanitaire, coût) sur la simulation : 12 compromis en 8,9 s, par exemple « louer 10 camions, envoyer 21 % de la brigade Laabal sur les points saturés ».</li>
+<li><strong>Prédiction LightGBM</strong> des dépôts par maille : la chaîne est prête mais <strong>se replie sur la densité</strong> tant que les signalements vérifiés sont trop peu nombreux ; on ne fait pas semblant.</li>
+<li><strong>Clustering</strong> des candidats pour un nouveau quartier ; <strong>console IA</strong> qui traduit une consigne en français en événements de simulation (aperçu avant injection).</li>
+</ul>
+<h2 id="10-resultats-des-scenarios">10. Résultats des scénarios</h2>
+<p>Plan, puis simulation de 90 jours (5 tirages), base de démonstration du 18/11/2026 (<code>python -m app.rapport --scenarios …</code>, détail complet en annexe).</p>
+<table>
+<thead>
+<tr>
+<th>Scénario</th>
+<th style="text-align: right;">Collecte planifiée (t/j)</th>
+<th style="text-align: right;">Couverture pré-collecte</th>
+<th style="text-align: right;">Collecte simulée sur 90 j (t), moyenne [P10–P90]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Référence</td>
+<td style="text-align: right;">611,1</td>
+<td style="text-align: right;">93,9 %</td>
+<td style="text-align: right;">63 377 [62 838–63 880]</td>
+</tr>
+<tr>
+<td>Panne de camions (−30 %)</td>
+<td style="text-align: right;">538,7</td>
+<td style="text-align: right;">93,9 %</td>
+<td style="text-align: right;">44 194 [43 581–44 909]</td>
+</tr>
+<tr>
+<td>Saison des pluies</td>
+<td style="text-align: right;">603,9</td>
+<td style="text-align: right;">92,1 %</td>
+<td style="text-align: right;">63 376 [62 839–63 880]</td>
+</tr>
+<tr>
+<td>Nouveau quartier (exemple)</td>
+<td style="text-align: right;">613,8</td>
+<td style="text-align: right;">93,5 %</td>
+<td style="text-align: right;">63 376 [62 835–63 881]</td>
+</tr>
+<tr>
+<td>Budget réduit (−25 %)</td>
+<td style="text-align: right;">611,2</td>
+<td style="text-align: right;">94,0 %</td>
+<td style="text-align: right;">63 377 [62 838–63 881]</td>
+</tr>
+<tr>
+<td>Hausse des abonnements (prix réduit)</td>
+<td style="text-align: right;">757,3</td>
+<td style="text-align: right;">87,4 %</td>
+<td style="text-align: right;">63 381 [62 841–63 886]</td>
+</tr>
+<tr>
+<td>Crise combinée (répétition jury)</td>
+<td style="text-align: right;">482,1</td>
+<td style="text-align: right;">91,7 %</td>
+<td style="text-align: right;">44 192 [43 578–44 907]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Lecture.</strong></p>
+<ul>
+<li>Le <strong>plan</strong> réagit à chaque levier : les pannes (−12 %) et la crise combinée (−21 %) réduisent la collecte planifiée ; la baisse des prix d'abonnement augmente la pré-collecte (+24 % de tonnage planifié), mais la couverture baisse à 87,4 % car les 150 points atteignent leur capacité. Il faut alors plus de points ou des vidages plus fréquents.</li>
+<li>Dans la <strong>simulation</strong>, le total collecté est <strong>plafonné par la capacité de la flotte</strong> (≈ 704 t/j) : seuls les scénarios qui retirent des camions le font baisser (−30 %). Les autres leviers jouent sur les dépôts sauvages, l'abonnement et les coûts, pas sur ce total. Ce plafonnement, et l'effet presque nul de la saison des pluies sur ce total (contrairement à la version du modèle de 3 h, où il était de −10 %), sont à <strong>réexaminer avec l'équipe simulation</strong> avant la soutenance.</li>
+</ul>
+<h2 id="11-robustesse-face-a-lepreuve-du-jury">11. Robustesse face à l'épreuve du jury</h2>
+<p>Répétition automatique <code>data/prepare/repetition_jury.py</code> contre la plateforme en marche, base de démonstration réinitialisée, Open Buildings actif :</p>
+<table>
+<thead>
+<tr>
+<th>Étape</th>
+<th>Résultat</th>
+<th style="text-align: right;">Temps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Signalements piégés</td>
+<td>40/40 conformes</td>
+<td style="text-align: right;">0,8 s</td>
+</tr>
+<tr>
+<td>Import GeoJSON cassé</td>
+<td>« fichier illisible », sans plantage</td>
+<td style="text-align: right;">0,0 s</td>
+</tr>
+<tr>
+<td>Plan de référence</td>
+<td>613 t/j, contrôles verts</td>
+<td style="text-align: right;">22,3 s</td>
+</tr>
+<tr>
+<td>Événements en direct : 5 bennes en panne, pluies (−20 % de vitesse sur toutes les voies), voie revêtue fermée, quartier de 30 000 hab.</td>
+<td>contrôles verts, voie jamais empruntée, quartier desservi (29 999 hab.)</td>
+<td style="text-align: right;">18,4 s</td>
+</tr>
+<tr>
+<td>Diagnostic de crise</td>
+<td>231 t/jour non enlevables, 53 points touchés, 1 point isolé par les fermetures</td>
+<td style="text-align: right;">0,6 s</td>
+</tr>
+<tr>
+<td>Arbitrage NSGA-II</td>
+<td>12 compromis</td>
+<td style="text-align: right;">8,9 s</td>
+</tr>
+<tr>
+<td>Site confirmé par Laabal → tournée</td>
+<td>présent dans une tournée au recalcul suivant</td>
+<td style="text-align: right;">16,2 s</td>
+</tr>
+<tr>
+<td>Simulation 90 jours × 5 tirages</td>
+<td>collecte 37 %, dépôts sauvages −30 %</td>
+<td style="text-align: right;">2,5 s</td>
+</tr>
+<tr>
+<td>Jeu de données ouvert</td>
+<td>7 fichiers valides, zip de 340 Ko</td>
+<td style="text-align: right;">1,1 s</td>
+</tr>
+<tr>
+<td>Pont PWA</td>
+<td>étape ignorée (pont configuré vers la PWA déployée)</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>11/11 étapes réussies</strong></td>
+<td style="text-align: right;"><strong>74 s</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Le premier calcul après le démarrage de la plateforme prend environ 30 s (caches froids). Il faut donc <strong>calculer une fois le plan de référence avant le passage</strong> (<code>demo.ps1 -Reinitialiser</code> le fait). Les tests automatisés du backend (pytest, dont invariants Hypothesis) couvrent pièges, contrat PWA, pont, plan, simulation, IA, exports et Open Buildings.</p>
+<p><img alt="Crise : quartier dessiné, plan recalculé, besoins non servis expliqués" src="figures/non-servis-crise.png" /></p>
+<h2 id="12-jeu-de-donnees-ouvert">12. Jeu de données ouvert</h2>
+<p><code>python -m app.export</code> produit et <strong>valide</strong> (sinon n'écrit rien) dans <code>data/open/</code> ; également servi par <code>GET /api/export/jeu_ouvert.zip</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Fichier</th>
+<th style="text-align: right;">Éléments (base de démo)</th>
+<th>Origine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>signalements_verifies.geojson</code></td>
+<td style="text-align: right;">confirmés par Laabal sur le terrain</td>
+<td>terrain</td>
+</tr>
+<tr>
+<td><code>signalements_synthetiques.geojson</code></td>
+<td style="text-align: right;">≈ 450 (pièges hors commune écartés)</td>
+<td>synthétique</td>
+</tr>
+<tr>
+<td><code>points_regroupement.geojson</code></td>
+<td style="text-align: right;">150</td>
+<td>estimée</td>
+</tr>
+<tr>
+<td><code>tournees.geojson</code></td>
+<td style="text-align: right;">≈ 52 tracés sur le réseau</td>
+<td>estimée</td>
+</tr>
+<tr>
+<td><code>besoins_non_servis.geojson</code></td>
+<td style="text-align: right;">16</td>
+<td>estimée</td>
+</tr>
+<tr>
+<td><code>demande_mailles.geojson</code></td>
+<td style="text-align: right;">5 553 mailles de 300 m, avec bâtiments et surface bâtie</td>
+<td>estimée</td>
+</tr>
+<tr>
+<td><code>arrondissements.geojson</code></td>
+<td style="text-align: right;">12 zones avec indicateurs (limites synthétiques signalées)</td>
+<td>estimée</td>
+</tr>
+</tbody>
+</table>
+<p>S'y ajoutent <code>datapackage.json</code> (Frictionless : schéma des champs avec unités, licences, sources), un <code>LISEZMOI.md</code> et le brouillon <code>export_osm_a_examiner.osm</code> (jamais téléversé automatiquement). La validation refuse tout champ identifiant (appareil, équipe, agent, photo, empreinte, commentaire, motif) et toute coordonnée hors de la commune : c'est elle qui a écarté les pièges aux coordonnées inversées du fichier synthétique.</p>
+<h2 id="13-limites-et-suites">13. Limites et suites</h2>
+<ul>
+<li><strong>À confirmer avec la mairie</strong> : population, production par habitant, flotte, coûts, budget, positions du garage et du CTVD (approximatives), centres de collecte existants.</li>
+<li><strong>Limites d'arrondissements</strong> réelles à fournir (grille synthétique aujourd'hui).</li>
+<li><strong>Simulation</strong> : plafonnement de la collecte par la flotte et effet de la saison des pluies à réexaminer (section 10) ; calibration des comportements sur des observations de terrain (calibration bayésienne prévue).</li>
+<li><strong>Bâti</strong> : Open Buildings ne distingue pas l'usage des bâtiments ; le plafond de 600 m² est une approximation, à croiser avec les usages OSM.</li>
+<li><strong>Floutage</strong> : aucune détection n'est parfaite (profil, contre-jour, plaque lointaine) ; l'aperçu modifiable reste la garantie finale.</li>
+<li><strong>Suites</strong> : collecte terrain réelle avec la PWA, validation des tags OSM avec la communauté du Burkina, déploiement sur un serveur de la commune.</li>
+</ul>
+<h2 id="14-sources">14. Sources</h2>
+<ul>
+<li>Burkina24, « Brigade Laabal : un an de lutte contre l'incivisme au service de l'ordre public », 9 janvier 2026.</li>
+<li>Mémoires et études sur la gestion des déchets solides à Ouagadougou (pré-collecte, centres de collecte, CTVD de Polesgo), memoireonline.com, 2012–2020.</li>
+<li>Google Research, <em>Open Buildings</em> v3, https://sites.research.google/open-buildings/ (CC BY 4.0 / ODbL).</li>
+<li>© contributeurs OpenStreetMap, https://www.openstreetmap.org/copyright (ODbL).</li>
+<li>Overture Maps Foundation, notes de version du thème Buildings (intégration de Google Open Buildings), décembre 2023.</li>
+</ul>
+<h2 id="annexe-rapport-de-gestion-genere">Annexe — rapport de gestion généré</h2>
+<p>Le rapport de gestion détaillé (contrôles et besoins non servis par scénario, tournées de Baskuy, diagnostics, hypothèses) est régénéré par <code>python -m app.rapport</code> : <a href="RAPPORT.md"><code>RAPPORT.md</code></a>.</p>
+<p><img alt="Stock de dépôts sauvages estimé, par scénario" src="figures/stocks.svg" /></p>
+<p><img alt="Collecte totale simulée, par scénario" src="figures/collecte.svg" /></p></body></html>

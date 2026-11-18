@@ -1,0 +1,38 @@
+/* Tableau de comparaison de scénarios — reprend les couleurs et composants (.panel, .badge, .notice) du tableau de bord. */
+.scn-grille { display:grid; grid-template-columns:minmax(260px,330px) minmax(0,1fr); gap:16px; align-items:start; }
+.scn-panneau { position:sticky; top:12px; max-height:calc(100vh - 110px); overflow:auto; padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
+.scn-panneau h2 { font-size:17px; } .scn-panneau h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:#3f5a4a; margin-top:6px; }
+.scn-param { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; }
+.scn-param em { font-style:normal; font-weight:500; color:#b45309; font-size:11px; }
+.scn-param.provisoire { border-left:3px solid #f59e0b; padding-left:8px; }
+.scn-param small { font-weight:500; color:#4b5d52; }
+.scn-curseur { display:grid; grid-template-columns:1fr 92px; gap:8px; align-items:center; }
+.scn-curseur input[type=number] { width:100%; }
+.scn-case { display:flex; gap:8px; align-items:center; font-size:13px; }
+.scn-ligne { display:flex; flex-wrap:wrap; gap:8px; }
+.scn-ligne label { display:flex; flex-direction:column; font-size:12px; gap:2px; }
+.scn-ligne input, .scn-ligne select { width:96px; }
+.scn-evt { border:1px solid #d6dfd9; border-radius:8px; padding:8px; }
+.scn-evt.actif { border-color:#16a34a; background:#f0fdf4; }
+.scn-actions { display:flex; flex-direction:column; gap:8px; margin-top:6px; }
+.scn-actions .ok, .scn-kpi .ok { color:#15803d; } .scn-actions .ko, .scn-kpi .ko, .scn-entete .ko { color:#b91c1c; }
+.scn-vue { display:flex; flex-direction:column; gap:14px; min-width:0; }
+.scn-entete { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:12px 16px; }
+.scn-entete h2 { font-size:16px; } .scn-entete small { display:block; margin-top:4px; }
+.scn-source { color:#64748b; }
+.scn-kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; }
+.scn-kpi { padding:10px 12px; display:flex; flex-direction:column; gap:3px; }
+.scn-kpi>span { font-size:12px; color:#4b5d52; } .scn-kpi strong { font-size:20px; } .scn-kpi strong small { font-size:12px; font-weight:500; }
+.scn-kpi .badge { align-self:flex-start; margin-top:2px; }
+.scn-diagnostic { padding:12px 16px; } .scn-diagnostic h4 { margin:10px 0 4px; font-size:13px; }
+.scn-diagnostic table { width:100%; border-collapse:collapse; font-size:13px; }
+.scn-diagnostic td, .scn-diagnostic th { border-bottom:1px solid #e5eae7; padding:5px 6px; text-align:left; }
+.scn-diagnostic .nowrap { white-space:nowrap; }
+.scn-courbes { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:10px; }
+.scn-courbe { margin:0; background:white; border:1px solid #d6dfd9; border-radius:10px; padding:10px; }
+.scn-courbe figcaption { font-size:13px; font-weight:600; margin-bottom:4px; } .scn-courbe svg { width:100%; height:auto; }
+.scn-courbe small { color:#64748b; font-size:11px; }
+.scn-carte-bloc { padding:12px 16px; } .scn-carte { height:380px; border-radius:8px; overflow:hidden; margin:8px 0; }
+.scn-exports { padding:12px 16px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.scn-exports h3 { width:100%; } .scn-exports small { width:100%; color:#4b5d52; }
+@media (max-width: 900px) { .scn-grille { grid-template-columns:1fr; } .scn-panneau { position:static; max-height:none; } }

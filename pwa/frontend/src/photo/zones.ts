@@ -1,6 +1,6 @@
 /** Zones à masquer et opérations géométriques pures (testables sans navigateur). */
 
-export type ZoneKind = "face" | "person" | "vehicle" | "manual";
+export type ZoneKind = "face" | "person" | "vehicle" | "plate" | "manual";
 
 export interface Zone {
   id: string;
@@ -21,7 +21,7 @@ export interface Rect {
 }
 
 /** Marge ajoutée autour des boîtes détectées (sur-floutage volontaire). */
-export const PADDING: Record<ZoneKind, number> = { face: 0.3, person: 0.1, vehicle: 0.06, manual: 0 };
+export const PADDING: Record<ZoneKind, number> = { face: 0.3, person: 0.1, vehicle: 0.06, plate: 0.5, manual: 0 };
 
 export function padAndClamp(r: Rect, pad: number, width: number, height: number): Rect {
   const px = r.w * pad;
@@ -96,6 +96,7 @@ export function countByKind(zones: Zone[]) {
     faces: on.filter((z) => z.kind === "face").length,
     persons: on.filter((z) => z.kind === "person").length,
     vehicles: on.filter((z) => z.kind === "vehicle").length,
+    plates: on.filter((z) => z.kind === "plate").length,
     manualMasks: on.filter((z) => z.kind === "manual").length,
   };
 }

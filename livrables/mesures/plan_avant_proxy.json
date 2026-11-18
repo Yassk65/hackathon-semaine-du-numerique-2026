@@ -1,0 +1,115 @@
+{
+ "demande": {
+  "methode": "proxy_voirie",
+  "origine": "estimee",
+  "mailles": 4851,
+  "population": 2700000,
+  "volume_m3_j": 4050.0,
+  "volume_precollecte_m3_j": 1620.0,
+  "perimetre": "osm",
+  "reseau": "routes_2026-11-18.graphml"
+ },
+ "indicateurs": {
+  "population": 2700000,
+  "production_t_j": 1620.0,
+  "precollecte_t_j": 648.0,
+  "collecte_t_j": 613.0,
+  "couverture_precollecte": 0.946,
+  "points": 150,
+  "points_nouveaux": 0,
+  "camions_disponibles": 30,
+  "camions_utilises_max": 28,
+  "km_j": 2830.4,
+  "cout_j_fcfa": 4061845,
+  "cout_mensuel_fcfa": 121855350,
+  "budget_mensuel_fcfa": 450000000.0,
+  "cout_par_tonne_fcfa": 6626,
+  "depotoirs_confirmes": 0
+ },
+ "duree_s": 24.76,
+ "controles": [
+  [
+   "Capacité des points respectée",
+   true
+  ],
+  [
+   "Capacité des camions respectée",
+   true
+  ],
+  [
+   "Aucun camion en panne affecté",
+   true
+  ],
+  [
+   "Aucun tronçon fermé emprunté",
+   true
+  ],
+  [
+   "Durée de travail respectée",
+   true
+  ],
+  [
+   "Budget mensuel respecté",
+   true
+  ],
+  [
+   "Tous les besoins servis",
+   false
+  ],
+  [
+   "Temps de calcul < 30 s",
+   true
+  ]
+ ],
+ "zones": {
+  "Zone synthétique 05": {
+   "population": 221915,
+   "points": 14
+  },
+  "Zone synthétique 09": {
+   "population": 113078,
+   "points": 7
+  },
+  "Zone synthétique 01": {
+   "population": 117837,
+   "points": 7
+  },
+  "Zone synthétique 02": {
+   "population": 351848,
+   "points": 20
+  },
+  "Zone synthétique 06": {
+   "population": 313547,
+   "points": 18
+  },
+  "Zone synthétique 10": {
+   "population": 215701,
+   "points": 12
+  },
+  "Zone synthétique 03": {
+   "population": 247336,
+   "points": 15
+  },
+  "Baskuy": {
+   "population": 313425,
+   "points": 18
+  },
+  "Zone synthétique 11": {
+   "population": 161812,
+   "points": 10
+  },
+  "Zone synthétique 04": {
+   "population": 100584,
+   "points": 6
+  },
+  "Zone synthétique 08": {
+   "population": 297265,
+   "points": 17
+  },
+  "Zone synthétique 12": {
+   "population": 99870,
+   "points": 6
+  }
+ },
+ "non_servis": 12
+}

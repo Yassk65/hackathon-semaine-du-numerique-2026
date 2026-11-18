@@ -1,0 +1,25 @@
+# Cibles fictives de démonstration pour Ouagadougou. Remplacer par des mesures datées.
+# jour = jours depuis le début du suivi ; echelle = unité de normalisation de l'écart.
+# ecart_type = incertitude hypothétique de la cible, dans son unité naturelle.
+observations:
+  - indicateur: taux_abonnement
+    jour: 7
+    valeur: 0.38
+    echelle: 0.03
+    ecart_type: 0.01
+    statut: provisoire
+    source: "à mesurer sur le terrain"
+  - indicateur: taux_abonnement
+    jour: 90
+    valeur: 0.32
+    echelle: 0.03
+    ecart_type: 0.015
+    statut: provisoire
+    source: "à mesurer sur le terrain"
+  - indicateur: depotoirs_confirmes_km2
+    jour: 90
+    valeur: 12.0
+    echelle: 3.0
+    ecart_type: 1.0
+    statut: provisoire
+    source: "à mesurer sur le terrain"

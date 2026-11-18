@@ -1,0 +1,201 @@
+abonnement:
+  prix_mensuel_fcfa: 1500
+  prix_reference_fcfa: 1500
+  propension_depot_sauvage: 0.35
+  sensibilite_distance: 0.3
+  sensibilite_prix: 0.15
+  taux_initial: 0.4
+  vitesse_adoption: 0.03
+budget:
+  mensuel_fcfa: 450000000
+dechets:
+  facteur_saison_pluies: 1.15
+  production_kg_hab_jour: 0.6
+flotte:
+  decharges:
+  - lat: 12.43
+    lon: -1.45
+    nom: CTVD de Polesgo (position approximative)
+    note: coordonnées à vérifier sur le terrain
+  depot:
+    lat: 12.37
+    lon: -1.52
+    nom: Garage municipal (position provisoire)
+    note: à confirmer avec la mairie
+  duree_dechargement_min: 20
+  duree_service_point_min: 15
+  heures_service: 8
+  location_capacite_t: 8
+  location_cout_jour_fcfa: 180000
+  taux_panne_journalier: 0.03
+  types:
+  - capacite_t: 8
+    cout_jour_fcfa: 60000
+    cout_km_fcfa: 900
+    en_panne: 0
+    nombre: 20
+    type: benne_tasseuse
+  - capacite_t: 10
+    cout_jour_fcfa: 50000
+    cout_km_fcfa: 800
+    en_panne: 0
+    nombre: 10
+    type: ampliroll
+  vitesse_moyenne_kmh: 20
+frequences:
+  vidage_points_jours: 2
+ia:
+  active: true
+  arbitrage_crise: true
+  bandit_tournees: false
+  candidats_clustering: true
+  prediction_depots: true
+laabal:
+  capacite_m3_agent_jour: 0.5
+  effectif: 1000
+meta:
+  confirmes: []
+  graine: 42
+  nom: Référence Ouagadougou (hypothèses de départ)
+  version: 1
+optimisation:
+  duree_max_s: 15
+  espacement_candidats_m: 400
+  facteur_detour_precollecte: 1.3
+  paralleliser: true
+  penalite_changement: 500
+  penalite_non_servi_m: 50000
+  taille_maille_m: 300
+points_regroupement:
+  capacite_m3: 30
+  cout_installation_fcfa: 2000000
+  existants: []
+  nb_max: 150
+population:
+  taille_menage: 5.0
+  total: 2700000
+precollecte:
+  capacite_m3: 1.0
+  distance_max_km: 1.5
+  nb_precollecteurs: 1200
+  rotations_jour: 3
+  seuil_rentabilite_abonnes: 80
+quartiers_ajoutes: []
+reseau:
+  fermer_non_revetu_pluies: false
+  penalite_non_revetu_pluies: 3.0
+  saison: seche
+  troncons_fermes: []
+signalements:
+  anciennete_max_jours: 60
+  doublon_distance_m: 30
+  doublon_fenetre_jours: 7
+  max_par_appareil_heure: 20
+  precision_gps_max_m: 50
+  tolerance_horloge_min: 10
+  types_autorises:
+  - menager
+  - plastiques
+  - gravats
+  - vegetaux
+  - mixte
+  - autre
+  vitesse_max_kmh: 120
+  volume_m3:
+    brouette: 0.3
+    camion: 6.0
+    charrette: 1.0
+    sac: 0.05
+simulation:
+  brigade:
+    cout_m3_nettoye_fcfa: 1500
+    cout_verification_fcfa: 2500
+    delai_critique_jours: 7
+    erreur_estimation_volume: 0.2
+    part_verification: 0.1
+    proliferation_jour: 0.03
+    seuil_camion_m3: 8
+    verifications_agent_jour: 4
+  duree_jours: 90
+  evenements: []
+  mairie:
+    cout_reparation_fcfa: 250000
+    cout_traitement_t_fcfa: 2000
+    delai_implantation_point_jours: 7
+    distance_voyage_km: 18
+    duree_panne_jours:
+    - 1
+    - 4
+    frequence_dynamique: true
+    maintenance_preventive_jours: 30
+    seuil_alerte_budget: 0.95
+    seuil_reoptimisation_satures: 10
+    voyages_max_jour: 3
+  menages:
+    apport_volontaire_max: 0.4
+    distance_apport_km: 0.4
+    ecart_socio_economique: 0.25
+    effet_surveillance: 0.3
+    facteur_festif: 1.3
+    incitation_communautaire: 0.3
+    part_sauvage_en_retard: 0.3
+    periodes_festives:
+    - debut: 28
+      fin: 30
+      nom: Fête (exemple)
+    poids_regularite: 0.5
+    retard_tolere_jours: 3
+  pluies:
+    baisse_capacite_camions: 0.25
+    part_points_inaccessibles: 0.15
+    ruissellement_jour: 0.01
+  points:
+    seuil_alerte: 0.8
+    taux_hors_service_jour: 0.002
+  precollecte:
+    detour_max_points: 2
+    deversement_saturation: 0.3
+    perte_detour: 0.15
+    vehicules:
+    - capacite_m3: 0.8
+      part: 0.5
+      rotations_jour: 3
+      type: charrette
+    - capacite_m3: 1.2
+      part: 0.4
+      rotations_jour: 3
+      type: tricycle
+    - capacite_m3: 3.0
+      part: 0.1
+      rotations_jour: 2
+      type: camionnette
+  repetitions: 5
+  resorption_informelle_jour: 0.01
+  signalements:
+    detection_doublons: 0.9
+    fiabilite_sources:
+      agent: 0.95
+      capteur: 0.85
+      citoyen: 0.6
+    part_sensible_sans_osm: 0.2
+    parts_sources:
+      agent: 0.25
+      capteur: 0.05
+      citoyen: 0.7
+    probabilite_jour: 0.1
+    rayon_sensible_m: 150
+    rejet_coordonnees: 0.3
+    taux_doublons: 0.25
+    taux_fausses_alertes: 0.15
+    taux_pieges: 0.03
+  stock_sauvage_initial_m3: 40000
+  volume_depotoir_m3: 5
+zone:
+  arrondissement_defaut: Baskuy
+  bbox:
+  - -1.66
+  - 12.245
+  - -1.4
+  - 12.495
+  crs_metrique: EPSG:32630
+  ville: Ouagadougou

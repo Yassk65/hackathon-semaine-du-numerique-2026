@@ -46,15 +46,26 @@ Start-Process -FilePath $py -ArgumentList "-m", "uvicorn", "app.main:app", "--po
 Remove-Item Env:\OUAGA_PONT_PWA_AUTO
 if (-not (Attendre-Url "http://127.0.0.1:8000/api/sante")) { Write-Host "La plateforme ne répond pas." -ForegroundColor Red; exit 1 }
 
+Titre "Comptes du tableau de bord"
+if ($Reinitialiser -or -not (Test-Path (Join-Path $racine "data\comptes_demo.txt"))) {
+  Push-Location $backend; & $py -m app.auth demo; Pop-Location
+} else {
+  Write-Host "Comptes existants : voir data\comptes_demo.txt (relancer avec -Reinitialiser pour de nouveaux mots de passe)"
+}
+$admin = (Get-Content (Join-Path $racine "data\comptes_demo.txt") | Where-Object { $_ -match '^admin\s' }) -split '\s+'
+$session = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/auth/connexion" -ContentType "application/json" `
+  -Body (@{ identifiant = "admin"; mot_de_passe = $admin[2] } | ConvertTo-Json)
+$auth = @{ Authorization = "Bearer $($session.jeton)" }
+
 if ($Reinitialiser) {
   Titre "Données de démo"
   $fichier = Join-Path $racine "data\synthetic\signalements_synthetiques.geojson"
   $bilan = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/import?source=signalements_synthetiques.geojson" `
-    -ContentType "application/geo+json" -Body ([IO.File]::ReadAllBytes($fichier)) -TimeoutSec 120
+    -ContentType "application/geo+json" -Body ([IO.File]::ReadAllBytes($fichier)) -TimeoutSec 120 -Headers $auth
   Write-Host "Signalements synthétiques importés : $($bilan.total)"
   Write-Host "Calcul du plan de référence (≈ 15 s)…"
   $plan = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/plan/calculer" -ContentType "application/json" `
-    -Body '{"scenario": "reference"}' -TimeoutSec 120
+    -Body '{"scenario": "reference"}' -TimeoutSec 120 -Headers $auth
   Write-Host "Plan n°$($plan.id) : $($plan.indicateurs.points) points, $($plan.indicateurs.collecte_t_j) t/jour, $($plan.duree_s) s"
 }
 
@@ -90,6 +101,7 @@ if (-not $SansPwa) {
 
 Titre "Prêt"
 Write-Host "Tableau de bord : http://localhost:5173" -ForegroundColor Yellow
+Write-Host "Comptes         : data\comptes_demo.txt (admin, mairie, laabal, jury)" -ForegroundColor Yellow
 Write-Host "API (doc)       : http://localhost:8000/docs" -ForegroundColor Yellow
 if (-not $SansPwa) {
   Write-Host "PWA terrain     : http://localhost:4173   (agent1 / laabal2026)" -ForegroundColor Yellow

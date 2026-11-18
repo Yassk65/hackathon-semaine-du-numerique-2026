@@ -32,6 +32,15 @@
 | `population.total` | 2700000 | habitants | provisoire | Hypothèse de départ — à confirmer avec la mairie (ordre de grandeur RGPH 2019… | Population totale utilisée pour caler la demande estimée à partir du bâti. |
 | `population.taille_menage` | 5.0 | personnes/ménage | provisoire | Hypothèse de départ — à confirmer avec la mairie | Taille moyenne d'un ménage. |
 
+## `demande`
+
+| Paramètre | Valeur | Unité | Statut | Source | Description |
+|---|---|---|---|---|---|
+| `demande.open_buildings` | true | - | provisoire | Choix de l'équipe (réglage technique) | Répartir la population selon le bâti Google Open Buildings (sinon : proxy de … |
+| `demande.confiance_min` | 0.7 | score 0–1 | provisoire | Google Open Buildings v3 (CC BY 4.0 / ODbL) — réglage de l'équipe | Confiance minimale d'un bâtiment détecté pour être retenu (extraction et calc… |
+| `demande.aire_min_m2` | 12.0 | m² | provisoire | Google Open Buildings v3 (CC BY 4.0 / ODbL) — réglage de l'équipe | Bâtiments plus petits ignorés (abris, annexes, faux positifs). |
+| `demande.aire_max_m2` | 600.0 | m² | provisoire | Google Open Buildings v3 (CC BY 4.0 / ODbL) — réglage de l'équipe | Plafond du poids d'un bâtiment : limite l'effet des grands bâtiments non rési… |
+
 ## `dechets`
 
 | Paramètre | Valeur | Unité | Statut | Source | Description |
@@ -112,6 +121,7 @@
 | `reseau.saison` | seche | - | provisoire | Événement | Saison courante (change les pénalités du graphe). |
 | `reseau.penalite_non_revetu_pluies` | 3.0 | multiplicateur du temps de parcours | provisoire | Choix de l'équipe (réglage technique) | Pénalité d'enlisement sur voies non revêtues en saison des pluies. |
 | `reseau.fermer_non_revetu_pluies` | false | - | provisoire | Choix de l'équipe (réglage technique) | Si vrai, les voies non revêtues sont fermées (et non pénalisées) en pluies. |
+| `reseau.baisse_vitesse_pluies` | 0.2 | part (0–0,9) | provisoire | Hypothèse de départ — à confirmer avec la mairie | Baisse de la vitesse sur TOUTES les voies en saison des pluies (chaussée moui… |
 | `reseau.troncons_fermes` | [] | identifiants de voie OSM | provisoire | Événement | Tronçons fermés (retirés du graphe). |
 
 ## `quartiers_ajoutes`
@@ -155,6 +165,14 @@
 | `simulation.volume_depotoir_m3` | 5.0 | m³ | provisoire | Choix de l'équipe (réglage technique) | Volume moyen d'un dépotoir sauvage (pour compter les dépotoirs actifs). |
 | `simulation.resorption_informelle_jour` | 0.01 | part du stock/jour | provisoire | Choix de l'équipe (réglage technique) — calibrable (IA 8.4) | Part des dépôts sauvages qui disparaît chaque jour hors Laabal (brûlage, récu… |
 | `simulation.stock_sauvage_initial_m3` | 40000.0 | m³ | provisoire | Hypothèse de départ — à confirmer avec la mairie (à estimer avec les signalem… | Volume déjà accumulé dans les dépotoirs sauvages au début de la simulation. |
+| `simulation.menages` | {"ecart_socio_economique": 0.25, "periodes_festives": [{"debut": 28, "fin": 3… | - | provisoire | Hypothèse de départ — à confirmer avec la mairie | Production et comportements des ménages. |
+| `simulation.precollecte` | {"vehicules": [{"type": "charrette", "part": 0.5, "capacite_m3": 0.8, "rotati… | - | provisoire | Hypothèse de départ — à confirmer avec la mairie | Véhicules et règles des pré-collecteurs. |
+| `simulation.points` | {"seuil_alerte": 0.8, "taux_hors_service_jour": 0.002} | - | provisoire | Hypothèse de départ — à confirmer avec la mairie | États des points de regroupement. |
+| `simulation.signalements` | {"probabilite_jour": 0.1, "parts_sources": {"citoyen": 0.7, "agent": 0.25, "c… | - | provisoire | Hypothèse de départ — à confirmer avec la mairie | Signalements de dépotoirs : sources, fausses alertes, pièges. |
+| `simulation.brigade` | {"part_verification": 0.1, "verifications_agent_jour": 4.0, "erreur_estimatio… | - | provisoire | Hypothèse de départ — à confirmer avec la mairie | Vérification et nettoyage par la brigade Laabal. |
+| `simulation.mairie` | {"maintenance_preventive_jours": 30, "duree_panne_jours": [1, 4], "cout_repar… | - | provisoire | Hypothèse de départ — à confirmer avec la mairie | Flotte, maintenance, budget, fréquences, traitement. |
+| `simulation.pluies` | {"baisse_capacite_camions": 0.25, "part_points_inaccessibles": 0.15, "ruissel… | - | provisoire | Hypothèse de départ — à confirmer avec la mairie | Effets de la saison des pluies sur la collecte. |
+| `simulation.evenements` | [] | événements | provisoire | Scénario | Événements datés injectés pendant la simulation (pluies, pannes, nouveau quar… |
 
 ## `ia`
 

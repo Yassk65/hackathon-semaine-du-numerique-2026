@@ -1,15 +1,16 @@
+import { reserveA, usePeut } from './session'
 import { useEffect, useMemo, useState } from 'react'
-import { apiEvenements, type Plan } from './api'
+import type { Plan } from './api'
 import type { CouchesPlan } from './Carte'
 import { date, Icon, lib, nombre } from './ui'
 
 interface Props {
   plan: Plan | null
   scenario: string
-  surcharges: Record<string, unknown>
+  recalculer: () => void
+  enCours: boolean
   nbEvenements: number
   evenementsEnAttente: boolean
-  surNouveauPlan: (plan: Plan) => void
   jour: number
   choisirJour: (jour: number) => void
   couches: CouchesPlan
@@ -18,11 +19,10 @@ interface Props {
 
 const millions = (fcfa: number) => nombre(Math.round(fcfa / 1e5) / 10) + ' M FCFA'
 
-export function PanneauPlan({ plan, scenario, surcharges, nbEvenements, evenementsEnAttente, surNouveauPlan, jour, choisirJour,
+export function PanneauPlan({ plan, scenario, recalculer, enCours, nbEvenements, evenementsEnAttente, jour, choisirJour,
   couches, changerCouches }: Props) {
-  const [enCours, setEnCours] = useState(false)
+  const peutPlanifier = usePeut('planifier')
   const [ecoule, setEcoule] = useState(0)
-  const [erreur, setErreur] = useState('')
 
   useEffect(() => {
     if (!enCours) return
@@ -30,19 +30,6 @@ export function PanneauPlan({ plan, scenario, surcharges, nbEvenements, evenemen
     const t = window.setInterval(() => setEcoule(Math.floor((Date.now() - debut) / 1000)), 250)
     return () => window.clearInterval(t)
   }, [enCours])
-
-  async function recalculer() {
-    setEnCours(true)
-    setEcoule(0)
-    setErreur('')
-    try {
-      surNouveauPlan(await apiEvenements.calculer(scenario, surcharges))
-    } catch (e) {
-      setErreur(e instanceof Error ? e.message : String(e))
-    } finally {
-      setEnCours(false)
-    }
-  }
 
   const raisons = useMemo(() => {
     const groupes = new Map<string, { n: number; volume: number; tonnes: number }>()
@@ -60,12 +47,11 @@ export function PanneauPlan({ plan, scenario, surcharges, nbEvenements, evenemen
   const perime = plan && plan.scenario !== scenario
   return <section className="plan-panel">
     <div className="between"><h2>Plan de collecte</h2>{plan && <span className="badge estimee">Estimé</span>}</div>
-    <button className="primary wide" disabled={enCours} onClick={() => void recalculer()} aria-busy={enCours}>
+    <button className="primary wide" disabled={enCours || !peutPlanifier} title={peutPlanifier ? undefined : reserveA('planifier')} onClick={() => void recalculer()} aria-busy={enCours}>
       <Icon name="scenarios" />{enCours ? `Recalcul en cours… ${ecoule} s`
         : `Recalculer · ${lib(scenario)}${nbEvenements ? ` + ${nbEvenements} événement(s)` : ''}`}
     </button>
     {enCours && <progress max={30} value={Math.min(ecoule, 30)} aria-label="Avancement estimé du recalcul" />}
-    {erreur && <p className="notice error" role="alert">Recalcul impossible · {erreur}</p>}
     {!plan && !enCours && <p className="note">Aucun plan calculé. Lancez un recalcul pour placer les points de regroupement et
       organiser les tournées.</p>}
     {plan && i && <>
@@ -86,7 +72,7 @@ export function PanneauPlan({ plan, scenario, surcharges, nbEvenements, evenemen
       </div>
 
       {plan.difference && <p className="note">Par rapport au plan n°{plan.difference.plan_precedent} :
-        <b> {plan.difference.conserves}</b> points conservés, <b>{plan.difference.ajoutes}</b> ajoutés (contour orange),
+        <b> {plan.difference.conserves}</b> points conservés, <b>{plan.difference.ajoutes}</b> ajoutés,
         <b> {plan.difference.retires}</b> retirés.</p>}
 
       <div className="layer-list"><h2>Couches du plan</h2>
@@ -110,7 +96,15 @@ export function PanneauPlan({ plan, scenario, surcharges, nbEvenements, evenemen
             g.tonnes ? nombre(Math.round(g.tonnes)) + ` t non collectées sur le cycle de ${plan.jours.length} jour(s)` : ''].filter(Boolean).join(' · ')}</small></div></li>)}</ul>
       </div>}
       <p className="note">Solveurs : placement {plan.solveurs.placement.join(', ')} · tournées {plan.solveurs.tournees.join(', ')}.
-        Demande {plan.demande.methode === 'proxy_voirie' ? 'estimée à partir de la voirie résidentielle OSM' : 'estimée à partir du bâti'}.</p>
+        Demande {plan.demande.methode === 'proxy_voirie' ? 'estimée à partir de la voirie résidentielle OSM'
+          : `estimée à partir de ${plan.demande.batiments ? nombre(plan.demande.batiments) + ' bâtiments ' : 'du bâti '}Google Open Buildings`
+            + (plan.demande.source_bati?.confiance_min != null ? ` (confiance ≥ ${String(plan.demande.source_bati.confiance_min).replace('.', ',')})` : '')}.</p>
+      <div><h3>Données ouvertes</h3>
+        <p className="note">Jeu GeoJSON du plan de référence (ODbL) : points, tournées, besoins non servis, demande par maille,
+          arrondissements, signalements vérifiés, avec <code>datapackage.json</code> et LISEZMOI.</p>
+        <p><a href="/api/export/jeu_ouvert.zip" download>Télécharger le jeu complet (.zip)</a>{' '}
+          <a href="/api/export/datapackage.json" target="_blank" rel="noreferrer">Description des fichiers</a></p>
+      </div>
     </>}
   </section>
 }

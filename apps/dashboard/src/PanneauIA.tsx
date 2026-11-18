@@ -1,3 +1,4 @@
+import { reserveA, usePeut } from './session'
 import { useEffect, useState } from 'react'
 import { apiIA, type Arbitrage, type Compromis, type Diagnostic, type Plan } from './api'
 import { Icon, lib, nombre } from './ui'
@@ -63,6 +64,7 @@ export function PanneauIA({ plan, surNouveauPlan }: Props) {
   const [arb, setArb] = useState<Arbitrage | null>(null)
   const [etat, setEtat] = useState<'' | 'diagnostic' | 'arbitrage' | 'application'>('')
   const [erreur, setErreur] = useState('')
+  const peutPlanifier = usePeut('planifier')
 
   useEffect(() => {
     setArb(null)
@@ -104,7 +106,7 @@ export function PanneauIA({ plan, surNouveauPlan }: Props) {
     {arb && <>
       <Pareto a={arb} />
       <p className="notice">{arb.explication}</p>
-      {arb.recommande && <button className="primary wide" disabled={etat !== ''} onClick={() => void appliquer()}>
+      {arb.recommande && <button className="primary wide" disabled={etat !== '' || !peutPlanifier} title={peutPlanifier ? undefined : reserveA('planifier')} onClick={() => void appliquer()}>
         <Icon name="scenarios" />{etat === 'application' ? 'Recalcul du plan avec le compromis…' : 'Appliquer le compromis (recalcule le plan)'}</button>}
       <details><summary>Tableau des {arb.front.length} compromis</summary>
         <div className="table-scroll"><table><thead><tr><th>Leviers</th><th>Collecte</th><th>Risque</th><th>Coût/mois</th></tr></thead><tbody>

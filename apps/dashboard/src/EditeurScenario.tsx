@@ -1,3 +1,4 @@
+import { reserveA, usePeut } from './session'
 import { useState } from 'react'
 import { apiEvenements, type ParametresBase, type Plan } from './api'
 import { AUCUN_EVENEMENT, type Evenements, surcharges } from './evenements'
@@ -24,6 +25,7 @@ function Champ({ titre, valeur, initial, min, max, step = 1, modifier }: {
 
 export function EditeurScenario({ scenario, base, evts, changer, plan, appliquer }: Props) {
   const [occupe, setOccupe] = useState(false)
+  const peutPlanifier = usePeut('planifier')
   const [erreur, setErreur] = useState('')
   const s = surcharges(evts, base)
   const actuel = plan?.scenario === scenario
@@ -57,11 +59,11 @@ export function EditeurScenario({ scenario, base, evts, changer, plan, appliquer
           changer({ ...evts, flotte })
         }}/>)}
     </fieldset>
-    <div className="actions"><button className="primary" type="submit" disabled={occupe}>{occupe ? 'Calcul du plan en cours…' : 'Recalculer le plan'}</button>
+    <div className="actions"><button className="primary" type="submit" disabled={occupe || !peutPlanifier} title={peutPlanifier ? undefined : reserveA('planifier')}>{occupe ? 'Calcul du plan en cours…' : 'Recalculer le plan'}</button>
       <button type="button" disabled={occupe || !Object.keys(s).length} onClick={() => changer(AUCUN_EVENEMENT)}>Rétablir le scénario initial</button></div>
     {erreur && <p role="alert" className="notice error">{erreur}</p>}
     {actuel && <div className="notice" role="status"><strong>Plan n°{plan.id} · {synchronise ? 'paramètres appliqués' : 'paramètres à recalculer'}</strong>
       <p>{nombre(plan.indicateurs.population)} habitants · {nombre(plan.indicateurs.camions_disponibles)} camions disponibles · {nombre(plan.indicateurs.collecte_t_j)} t/j collectées · {nombre(plan.indicateurs.budget_mensuel_fcfa)} FCFA/mois</p>
-      <a href="#carte">Voir les tournées sur la carte</a> · <a href="#simulation">Simuler ce plan</a></div>}
+      <a href="#tournees">Voir les tournées sur la carte</a> · <a href="#simulation">Simuler ce plan</a></div>}
   </form>
 }

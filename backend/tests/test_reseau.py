@@ -101,3 +101,17 @@ def test_fermer_le_troncon_clique_le_retire_du_graphe():
     t = r.troncon_proche((-1.53 + -1.52) / 2, 12.3702)
     p = _p(troncons_fermes=[t["way_id"]])
     assert r.distances_m([0], [1], p)[0, 0] > 1000  # détour obligatoire
+
+
+def test_fond_de_carte_hors_ligne(tmp_path, monkeypatch):
+    from app import config
+    from app.geo import fond
+
+    monkeypatch.setattr(config, "CACHE_DIR", tmp_path)
+    r = _reseau()
+    fc = fond.construire(r, _p())
+    groupes = {f["properties"].get("groupe"): f for f in fc["features"] if f["properties"]["role"] == "route"}
+    # 5 voies à double sens → 5 segments uniques (pas de doublon aller/retour).
+    assert sum(f["properties"]["segments"] for f in groupes.values()) == 5
+    assert any(f["properties"]["role"] == "commune" for f in fc["features"])
+    assert fond.fichier(r, _p()) == fond.fichier(r, _p())  # mis en cache

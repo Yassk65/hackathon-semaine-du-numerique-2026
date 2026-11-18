@@ -41,6 +41,6 @@ describe("zones de masquage", () => {
     const zones = [z("person", 0, 0, 200, 400), z("face", 50, 20, 60, 60), z("vehicle", 300, 300, 50, 50, false), z("manual", 0, 0, 10, 10)];
     expect(zoneAt(zones, 70, 40)?.kind).toBe("face");
     expect(zoneAt(zones, 150, 300)?.kind).toBe("person");
-    expect(countByKind(zones)).toEqual({ faces: 1, persons: 1, vehicles: 0, manualMasks: 1 });
+    expect(countByKind(zones)).toEqual({ faces: 1, persons: 1, vehicles: 0, plates: 0, manualMasks: 1 });
   });
 });

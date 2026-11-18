@@ -1,0 +1,82 @@
+.brand { color:inherit; text-decoration:none; }
+.rail nav { gap:22px; }
+.nav-groupe h2 { margin:2px 12px 7px; color:#b2ccbf; font-size:11px; font-weight:650; letter-spacing:.1em; text-transform:uppercase; }
+.rail .nav-groupe a { gap:9px; font-size:13px; line-height:1.35; padding:9px 10px; }
+.rail .count { background:#315a49; color:white; padding:2px 6px; font-size:11px; }
+.mobile-rubrique { display:none; }
+.terrain-page { display:flex; flex:1; flex-direction:column; padding:24px clamp(14px,2vw,32px) 10px; gap:16px; min-height:620px; color:#192c25; }
+.workspace-title,.terrain-filtres,.terrain-barre,.terrain-source,.terrain-legende,.terrain-pages { display:flex; gap:12px; align-items:center; justify-content:space-between; }
+.workspace-title { flex-wrap:wrap; }
+.workspace-title h1 { font-size:clamp(22px,2vw,32px); font-weight:700; letter-spacing:-.035em; }
+.workspace-title p { margin-top:4px; }
+.terrain-filtres { justify-content:flex-start; flex-wrap:wrap; gap:12px 22px; }
+.terrain-filtres label { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; }
+.terrain-filtres select { max-width:220px; }
+.terrain-statuts { display:flex; flex-wrap:wrap; gap:4px; }
+.terrain-statuts button { gap:7px; border-color:transparent; background:transparent; color:#51645a; font-size:13px; padding:7px 9px; }
+.terrain-statuts button[aria-pressed=true] { color:#154d36; background:#e3eee7; border-color:#b3c9bb; }
+.terrain-statuts b,.terrain-registre header h2 span { font-size:11px; font-variant-numeric:tabular-nums; background:#e5eae7; color:#31483b; padding:2px 5px; border-radius:4px; }
+.terrain-espace { display:grid; grid-template-columns:minmax(0,1fr) clamp(240px,23%,320px); flex:1; min-height:350px; border:1px solid #cbd8d0; border-radius:10px; overflow:hidden; background:white; }
+.terrain-geo { display:flex; flex-direction:column; min-width:0; }
+.terrain-barre { padding:9px 14px; border-bottom:1px solid #d8e1da; }
+.terrain-barre strong { display:flex; align-items:center; gap:8px; font-size:14px; }
+.terrain-barre .mode-affichage { margin:0; display:inline-flex; width:auto; }
+.terrain-barre .mode-affichage button { padding:4px 9px; font-size:12px; }
+.terrain-carte { position:relative; flex:1; min-height:270px; }
+.terrain-carte .map-error { bottom:24px; left:8px; pointer-events:none; }
+.terrain-selection { width:25px; height:25px; border:2px solid #102e24; border-radius:100%; box-shadow:0 0 0 2px white; pointer-events:none; }
+.terrain-legende { justify-content:flex-start; flex-wrap:wrap; gap:5px 18px; padding:10px 14px; font-size:12px; border-top:1px solid #d8e1da; }
+.terrain-legende span,.terrain-liste small { display:inline-flex; align-items:center; gap:6px; }
+.terrain-legende i,.terrain-liste small i { height:9px; width:9px; border-radius:50%; }
+.terrain-legende b { display:inline-grid; place-items:center; width:16px; height:16px; border-radius:50%; background:#50386b; color:white; font-size:10px; }
+.terrain-legende .gradient { width:65px; border-radius:4px; }
+.terrain-registre { border-left:1px solid #d6dfd9; min-height:0; position:relative; display:flex; flex-direction:column; overflow:auto; }
+.terrain-registre>header { padding:14px 16px; border-bottom:1px solid #e0e6e2; }
+.terrain-registre header h2 span { margin-left:4px; }
+.terrain-registre header p { margin-top:5px; font-size:12px; }
+.terrain-registre header .actions { margin-top:10px; flex-wrap:wrap; }
+.terrain-registre header .actions button { font-size:12px; }
+.terrain-liste { list-style:none; padding:0; margin:0; flex:1; overflow:auto; min-height:0; }
+.terrain-liste button { display:grid; width:100%; gap:4px; padding:12px 16px; justify-content:stretch; text-align:left; border:0; border-bottom:1px solid #e6ece8; border-radius:0; }
+.terrain-liste button strong { font-size:14px; color:#183d2d; }
+.terrain-liste button span,.terrain-liste button small { font-size:12px; font-weight:400; color:#47594f; }
+.terrain-pages { padding:8px 12px; border-top:1px solid #e0e6e2; flex-shrink:0; font-size:12px; }
+.terrain-pages button { padding:4px 10px; }
+.terrain-registre .fiche-carte { position:static; width:auto; max-height:none; border:none; box-shadow:none; overflow:visible; }
+.dossier-action { font-size:12px; margin-bottom:16px; }
+.terrain-source { flex-wrap:wrap; }
+.terrain-source button { font-size:12px; padding:5px 8px; }
+.plan-title { padding:16px 20px 12px; background:white; border-bottom:1px solid var(--line); }
+.situation-kpi { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.map-workspace .map-panel:not(.ouverte) { width:auto; padding:0; border:0; }
+.options-carte { justify-content:flex-start; }
+.bilan-flotte { margin:6px 0 2px; color:#334e40; font-size:13px; }
+.bilan-flotte strong { margin-right:6px; }
+@media (max-width:900px) {
+  .terrain-page { min-height:0; flex:none; }
+  .terrain-espace { display:flex; flex-direction:column; flex:none; }
+  .terrain-carte { height:clamp(280px,42dvh,480px); flex:none; }
+  .terrain-registre { border-left:0; border-top:1px solid #cbd8d0; }
+  .terrain-liste { max-height:350px; }
+}
+@media (max-width:740px) {
+  .rail nav { display:none; }
+  .rail { padding:5px 12px; }
+  .mobile-rubrique { display:flex; align-items:center; gap:12px; font-size:12px; font-weight:600; color:#dcebe1; }
+  .mobile-rubrique select { flex:1; min-width:0; background:#174b39; color:white; border:1px solid #41705c; padding:6px; }
+  .terrain-page { padding:14px 10px 12px; gap:12px; }
+  .workspace-title p { font-size:13px; }
+  .workspace-title .button { padding:6px 9px; font-size:12px; }
+  .terrain-filtres { gap:6px; }
+  .terrain-statuts button { padding:5px; font-size:12px; gap:3px; }
+  .terrain-statuts { gap:1px; }
+  .terrain-barre,.terrain-legende { padding:7px 9px; }
+  .terrain-legende { gap:5px 10px; font-size:11px; }
+  .plan-title { padding:10px; gap:6px; }
+}
+
+/* Liste des dossiers masquée par défaut : la carte prend toute la largeur. */
+.terrain-espace.sans-liste { grid-template-columns:minmax(0,1fr); }
+.terrain-actions { display:flex; gap:10px; align-items:center; }
+.terrain-actions>button { font-size:12px; white-space:nowrap; }
+.terrain-recherche input { width:min(320px,60vw); }

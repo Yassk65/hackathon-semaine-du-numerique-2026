@@ -22,7 +22,7 @@ for (const f of files) {
   console.log(`[copy-wasm] ${f} -> public/wasm/`);
 }
 
-for (const m of ["blaze_face_short_range.tflite", "efficientdet_lite0.tflite"]) {
+for (const m of ["blaze_face_full_range.tflite", "efficientdet_lite2.tflite"]) {
   if (!existsSync(join(root, "public", "models", m))) {
     console.warn(`[copy-wasm] modèle manquant : public/models/${m} (lancez node scripts/fetch-models.mjs)`);
   }

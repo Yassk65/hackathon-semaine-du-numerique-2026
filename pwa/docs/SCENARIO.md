@@ -11,26 +11,38 @@ Deux façons de le dérouler :
 
 ```
 ✔ 1. Connexion en ligne de agent1 (PBKDF2 ≈2 000 000 itérations, mot de passe non stocké)
-✔ 2. Service worker actif, 14 fichiers précachés dont WASM et 2 modèles
+✔ 2. « Prêt hors ligne » : 10 fichiers d'app précachés + WASM et 2 modèles en cache
 ✔ 3. Mode avion, réouverture : déverrouillage par mot de passe sans réseau
 ✔ 4. GPS hors ligne : précision ±8 m affichée, recherche arrêtée (≤ 15 m)
-✔ 5. Photo floutée hors ligne (9 zone(s) masquée(s) : 1 visage(s) · 6 personne(s) · 2 véhicule(s)) + 1 zone manuelle, aperçu validé
-✔ 6. Signalement enregistré localement, état « en attente » (hors ligne)
-✔ 7. Après fermeture/réouverture hors ligne, le signalement est toujours là
-✔ 8. IndexedDB : seule la photo floutée (1280×960, 133 Ko, sans EXIF) est stockée
-✔ 9. Retour du réseau : synchro automatique, état « Synchronisé »
-✔ 10. Synchro rejouée 3 fois : une seule ligne côté serveur
-✔ 11. Coupure réseau pendant l'envoi (« Réseau indisponible ») puis nouvel essai : toujours une seule ligne
-✔ 12. Serveur : agent agent1, appareil, dates client/serveur, position ±8 m
-✔ 13. Serveur : photo floutée 1280×960 sans EXIF (segments : APP0), blob local supprimé
-✔ 14. Réseau : seul envoi d'image = photo floutée (empreinte vérifiée par le serveur), original jamais envoyé
-✔ 15. Background Sync : rapport envoyé par le service worker, app fermée
-✔ 16. 5 mauvais mots de passe : écran de déverrouillage verrouillé
-Scénario complet : 16 étapes validées.
+✔ 5. Import d'une photo de la galerie : floutage identique, avertissement affiché
+✔ 6. Photo floutée hors ligne (18 zone(s) masquée(s) : 1 visage(s) · 9 personne(s) · 7 véhicule(s) · 1 plaque(s)) + 1 zone manuelle, aperçu validé
+✔ 7. Signalement enregistré localement, état « en attente » (hors ligne)
+✔ 8. Après fermeture/réouverture hors ligne, le signalement est toujours là
+✔ 9. IndexedDB : seule la photo floutée (1280×960, 117 Ko, sans EXIF) est stockée
+✔ 10. Retour du réseau : synchro automatique, état « Synchronisé »
+✔ 11. Synchro rejouée 3 fois : une seule ligne côté serveur
+✔ 12. Coupure réseau pendant l'envoi (« Réseau indisponible ») puis nouvel essai : toujours une seule ligne
+✔ 13. Serveur : agent agent1, appareil, dates client/serveur, position ±8 m
+✔ 14. Serveur : photo floutée 1280×960 sans EXIF (segments : APP0), blob local supprimé
+✔ 15. Réseau : seul envoi d'image = photo floutée (empreinte vérifiée par le serveur), original jamais envoyé
+✔ 16. Background Sync : rapport envoyé par le service worker, app fermée
+✔ 17. 5 mauvais mots de passe : écran de déverrouillage verrouillé
+Scénario complet : 17 étapes validées.
 ```
 
-`pnpm e2e:update` : version installée avec un signalement en attente → nouvelle version publiée →
-bannière « Mettre à jour » → rechargement → session et signalement conservés.
+Autres scripts :
+
+- `pnpm e2e:update` : version installée avec un signalement en attente → nouvelle version publiée →
+  bannière « Mettre à jour » → rechargement → session et signalement conservés.
+- `pnpm e2e:loader` : débit bridé à 2 Mo/s et coupure pendant le WASM → barre de progression dès
+  l'écran de connexion, message « Mode hors ligne incomplet », reprise sans retélécharger les
+  fichiers déjà reçus, 4/4 fichiers en cache.
+- `node e2e/no-models.mjs` : modèles jamais téléchargés, photo hors ligne → aperçu immédiat, message
+  clair, plaque masquée, signalement enregistré.
+- `pnpm e2e:camera` : caméra intégrée (caméra simulée par Chrome qui filme `scene.jpg`) → photo prise
+  sans quitter l'app, visage et véhicules masqués, caméra coupée ; puis galerie ouverte et onglet
+  fermé brutalement (comme Android) → réouverture directement sur le signalement, saisie, photo
+  floutée et GPS restaurés, sans mot de passe ; enfin fermeture normale → mot de passe exigé.
 
 L'image de test (`frontend/e2e/fixtures/scene.jpg`) contient un visage, deux motos avec leurs
 conducteurs et des métadonnées EXIF factices (appareil, date, GPS).

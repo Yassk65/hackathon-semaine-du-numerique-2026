@@ -147,21 +147,27 @@ try {
   assert(sess.pwIterations >= 100_000 && !JSON.stringify(sess).includes(PASS), "vérificateur PBKDF2, mot de passe non stocké");
   ok(`Connexion en ligne de ${USER} (PBKDF2 ${sess.pwIterations} itérations, mot de passe non stocké)`);
 
-  // Service worker actif = précache terminé (l'installation échoue si un fichier manque).
+  // App shell précaché par le service worker + fichiers de floutage dans leur cache dédié.
+  await page.getByTestId("offline-ready").waitFor({ timeout: 90_000 });
   const sw = await poll(
     page,
     async () => {
       const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg?.active) return null;
+      if (!reg?.active || !navigator.serviceWorker.controller) return null;
       const keys = await caches.keys();
-      const cache = await caches.open(keys.find((k) => k.includes("precache")));
-      const urls = (await cache.keys()).map((r) => new URL(r.url).pathname);
-      return { count: urls.length, wasm: urls.some((u) => u.endsWith(".wasm")), models: urls.filter((u) => u.endsWith(".tflite")).length };
+      const shell = await caches.open(keys.find((k) => k.includes("precache")));
+      const assets = await caches.open("laabal-assets-v1");
+      const urls = (await assets.keys()).map((r) => new URL(r.url).pathname);
+      return {
+        shell: (await shell.keys()).length,
+        wasm: urls.some((u) => u.endsWith(".wasm")),
+        models: urls.filter((u) => u.endsWith(".tflite")).length,
+      };
     },
     60_000,
   );
-  assert(sw.wasm && sw.models === 2, `WASM et modèles précachés (${JSON.stringify(sw)})`);
-  ok(`Service worker actif, ${sw.count} fichiers précachés dont WASM et ${sw.models} modèles`);
+  assert(sw.wasm && sw.models === 2, `WASM et modèles en cache (${JSON.stringify(sw)})`);
+  ok(`« Prêt hors ligne » : ${sw.shell} fichiers d'app précachés + WASM et ${sw.models} modèles en cache`);
 
   // 2. Mode avion, fermeture complète, réouverture, déverrouillage sans réseau
   await ctx.setOffline(true);
@@ -182,8 +188,20 @@ try {
   await page.getByText("Position retenue").waitFor({ timeout: 15_000 });
   ok("GPS hors ligne : précision ±8 m affichée, recherche arrêtée (≤ 15 m)");
 
-  if (process.env.E2E_PHOTO !== "0" && (await page.getByLabel("Prendre une photo").count()) > 0) {
-    await page.getByLabel("Prendre une photo").setInputFiles(FIXTURE);
+  if (process.env.E2E_PHOTO !== "0") {
+    assert((await page.getByLabel("Appareil photo du téléphone").count()) === 1, "champ photo présent");
+    assert((await page.getByRole("button", { name: /Prendre une photo/ }).count()) === 1, "bouton caméra intégrée présent");
+    // Import depuis la galerie : même floutage, avertissement « photo importée », puis abandon
+    await page.getByLabel("Importer une photo").setInputFiles(FIXTURE);
+    await page.getByTestId("blur-summary").waitFor({ timeout: 60_000 });
+    await page.getByText("Photo importée : vérifiez").waitFor();
+    assert(Number(await page.getByTestId("blur-summary").getAttribute("data-faces")) >= 1, "import : visage masqué");
+    await page.getByRole("button", { name: "Sans photo" }).click();
+    ok("Import d'une photo de la galerie : floutage identique, avertissement affiché");
+
+    // Photo via l'appareil photo du téléphone (repli) : fichier avec EXIF ; la caméra intégrée est
+    // testée par e2e/camera-kill.mjs.
+    await page.getByLabel("Appareil photo du téléphone").setInputFiles(FIXTURE);
     const summary = page.getByTestId("blur-summary");
     await summary.waitFor({ timeout: 60_000 });
     const info = await summary.innerText();
@@ -193,10 +211,14 @@ try {
     assert((await n("data-faces")) >= 1, `visage détecté et masqué (${info})`);
     assert((await n("data-vehicles")) >= 1, `véhicule détecté et masqué (${info})`);
     // Aperçu modifiable : ajouter une zone au doigt
+    await page.locator(".photo-stage canvas").scrollIntoViewIfNeeded();
     const box = await page.locator(".photo-stage canvas").boundingBox();
-    await page.mouse.move(box.x + 20, box.y + 20);
+    // Au centre du canvas (le haut peut être sous la barre de titre fixe)
+    const cx = box.x + box.width * 0.55;
+    const cy = box.y + box.height * 0.45;
+    await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(box.x + 90, box.y + 70, { steps: 5 });
+    await page.mouse.move(cx + 70, cy + 50, { steps: 5 });
     await page.mouse.up();
     await page.getByText(/1 zone manuelle/).waitFor();
     await page.getByRole("button", { name: "Valider la photo" }).click();

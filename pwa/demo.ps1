@@ -1,6 +1,6 @@
 # Démo locale en une commande (Windows / PowerShell) :
 #   .\demo.ps1
-# 1) backend : venv + dépendances + .env + base + 3 agents de test, lancé dans une autre fenêtre (port 8000)
+# 1) backend : venv + dépendances + .env + base + 3 agents de test, lancé dans une autre fenêtre (port 8001)
 # 2) frontend : dépendances + build de production + preview avec service worker (http://localhost:4173)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path

@@ -72,8 +72,10 @@ def _repartir_k(volumes: dict[str, float], k_total: int, cap: float) -> dict[str
 
 
 def _glouton(vol: np.ndarray, paires: list[tuple[int, int, float]], cands: list[int], cap: float, k: int,
-             precedent: set[int]) -> tuple[list[int], dict[int, int]]:
-    """Ouvre successivement le candidat qui sert le plus de volume (préférence aux précédents)."""
+             precedent: set[int], imposes: set[int] | None = None) -> tuple[list[int], dict[int, int]]:
+    """Ouvre d'abord les points imposés (existants ou ajoutés par l'opérateur), puis successivement le
+    candidat qui sert le plus de volume (préférence aux précédents)."""
+    imposes = imposes or set()
     par_cand: dict[int, list[tuple[float, int]]] = {j: [] for j in cands}
     for i, j, d in paires:
         par_cand[j].append((d, i))
@@ -82,17 +84,27 @@ def _glouton(vol: np.ndarray, paires: list[tuple[int, int, float]], cands: list[
     libre = set(range(len(vol)))
     ouverts: list[int] = []
     affect: dict[int, int] = {}
-    for _ in range(k):
+
+    def servir(j: int) -> list[int]:
+        reste, servis = cap, []
+        for _d, i in par_cand[j]:
+            if i in libre and vol[i] <= reste:
+                reste -= vol[i]
+                servis.append(i)
+        return servis
+
+    for j in sorted(imposes):
+        ouverts.append(j)
+        for i in servir(j):
+            affect[i] = j
+            libre.discard(i)
+    for _ in range(max(0, k - len(ouverts))):
         meilleur, gain_max, servis_max = None, 0.0, []
         for j in cands:
             if j in ouverts:
                 continue
-            reste, servis, gain = cap, [], 0.0
-            for d, i in par_cand[j]:
-                if i in libre and vol[i] <= reste:
-                    reste -= vol[i]
-                    servis.append(i)
-                    gain += vol[i]
+            servis = servir(j)
+            gain = float(sum(vol[i] for i in servis))
             gain *= 1.05 if j in precedent else 1.0
             if gain > gain_max:
                 meilleur, gain_max, servis_max = j, gain, servis
@@ -106,11 +118,14 @@ def _glouton(vol: np.ndarray, paires: list[tuple[int, int, float]], cands: list[
 
 
 def _resoudre_zone(nom: str, vol: np.ndarray, paires: list[tuple[int, int, float]], cands: list[int], cap: float,
-                   k: int, precedent: set[int], params: Parametres, duree_max: float) -> ResultatZone:
+                   k: int, precedent: set[int], params: Parametres, duree_max: float,
+                   imposes: set[int] | None = None) -> ResultatZone:
     import time
 
     t0 = time.perf_counter()
-    ouverts_g, affect_g = _glouton(vol, paires, cands, cap, k, precedent)
+    imposes = imposes or set()
+    k = max(k, len(imposes))
+    ouverts_g, affect_g = _glouton(vol, paires, cands, cap, k, precedent, imposes)
     if duree_max < BUDGET_MIN_CPSAT_S or not paires:
         return ResultatZone(nom, "glouton", ouverts_g, affect_g, k, time.perf_counter() - t0)
     # CP-SAT seulement là où il peut changer quelque chose : une demande atteignable reste non servie.
@@ -141,8 +156,10 @@ def _resoudre_zone(nom: str, vol: np.ndarray, paires: list[tuple[int, int, float
     for j, lst in par_cand.items():
         if lst:
             m.Add(sum(int(vol_l[i]) * v for i, v in lst) <= cap_l * y[j])
-        else:
+        elif j not in imposes:
             m.Add(y[j] == 0)
+        if j in imposes:
+            m.Add(y[j] == 1)  # point existant ou ajouté par l'opérateur : toujours ouvert
     m.Add(sum(y.values()) <= k)
     p_ns = int(o.penalite_non_servi_m)
     cout += [p_ns * int(vol_l[i]) * (1 - s) for i, s in servi.items()]
@@ -205,7 +222,8 @@ def placer(params: Parametres, demande: Demande, cands: Candidats, duree_max_s: 
                     d = math.hypot(mx[i] - cx[j], my[i] - cy[j]) * o.facteur_detour_precollecte
                     paires.append((locaux[int(i)], j, d))
         prec = {j for j in cand_z if cands.precedent[j] or cands.existant[j]}
-        taches.append((z, mailles, vol[mailles], paires, cand_z, prec))
+        imposes = {j for j in cand_z if cands.existant[j]}
+        taches.append((z, mailles, vol[mailles], paires, cand_z, prec, imposes))
 
     workers = max(1, min(len(taches), os.cpu_count() or 2)) if o.paralleliser else 1
     # Budget de temps TOTAL respecté : chaque vague de zones parallèles reçoit une part égale
@@ -214,8 +232,8 @@ def placer(params: Parametres, demande: Demande, cands: Candidats, duree_max_s: 
     duree_zone = max(0.0, duree * 0.8 / vagues) if duree > 0 else 0.0
 
     def lancer(t):
-        z, mailles, v, paires, cand_z, prec = t
-        return mailles, _resoudre_zone(z, v, paires, cand_z, cap, k_zone[z], prec, params, duree_zone)
+        z, mailles, v, paires, cand_z, prec, imposes = t
+        return mailles, _resoudre_zone(z, v, paires, cand_z, cap, k_zone[z], prec, params, duree_zone, imposes)
 
     with ThreadPoolExecutor(max_workers=workers) as ex:
         resultats = list(ex.map(lancer, taches))

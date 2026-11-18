@@ -10,7 +10,7 @@ Pour marquer un paramètre comme confirmé sans toucher au code, ajouter son che
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -109,6 +109,34 @@ class Dechets(Strict):
     facteur_saison_pluies: float = P(
         unite="multiplicateur", source=SRC_MAIRIE, description="Hausse de production/volume en saison des pluies.", ge=1
     )
+
+
+SRC_OPEN_BUILDINGS = "Google Open Buildings v3 (CC BY 4.0 / ODbL) — réglage de l'équipe"
+
+
+class Demande(Strict):
+    open_buildings: bool = P(
+        unite="-", source=SRC_EQUIPE,
+        description="Répartir la population selon le bâti Google Open Buildings (sinon : proxy de voirie OSM).",
+    )
+    confiance_min: float = P(
+        unite="score 0–1", source=SRC_OPEN_BUILDINGS,
+        description="Confiance minimale d'un bâtiment détecté pour être retenu (extraction et calcul).", ge=0, le=1,
+    )
+    aire_min_m2: float = P(
+        unite="m²", source=SRC_OPEN_BUILDINGS,
+        description="Bâtiments plus petits ignorés (abris, annexes, faux positifs).", ge=0,
+    )
+    aire_max_m2: float = P(
+        unite="m²", source=SRC_OPEN_BUILDINGS,
+        description="Plafond du poids d'un bâtiment : limite l'effet des grands bâtiments non résidentiels.", gt=0,
+    )
+
+    @model_validator(mode="after")
+    def _bornes(self) -> Demande:
+        if self.aire_min_m2 >= self.aire_max_m2:
+            raise ValueError("demande.aire_min_m2 doit être inférieur à demande.aire_max_m2")
+        return self
 
 
 class Abonnement(Strict):
@@ -238,6 +266,11 @@ class Reseau(Strict):
     fermer_non_revetu_pluies: bool = P(
         unite="-", source=SRC_EQUIPE, description="Si vrai, les voies non revêtues sont fermées (et non pénalisées) en pluies."
     )
+    baisse_vitesse_pluies: float = P(
+        unite="part (0–0,9)", source=SRC_MAIRIE,
+        description="Baisse de la vitesse sur TOUTES les voies en saison des pluies (chaussée mouillée, inondations).",
+        ge=0, le=0.9,
+    )
     troncons_fermes: list[int] = P(
         unite="identifiants de voie OSM", source="Événement", description="Tronçons fermés (retirés du graphe)."
     )
@@ -308,6 +341,232 @@ class Optimisation(Strict):
     )
 
 
+class Periode(Strict):
+    debut: int = Field(..., ge=1, description="Premier jour (1 = début de la simulation).")
+    fin: int = Field(..., ge=1, description="Dernier jour inclus.")
+    nom: str = ""
+
+
+class SimMenages(Strict):
+    ecart_socio_economique: float = P(
+        unite="part", source=SRC_MAIRIE + " (enquête ménages à mener)",
+        description="Écart de production entre quartiers aisés et modestes : production × (1 ± écart).", ge=0, le=0.9,
+    )
+    periodes_festives: list[Periode] = P(unite="jours", source=SRC_MAIRIE,
+                                         description="Périodes de production accrue (fêtes).")
+    facteur_festif: float = P(unite="multiplicateur", source=SRC_MAIRIE,
+                              description="Production pendant une période festive.", ge=1)
+    poids_regularite: float = P(
+        unite="-", source=SRC_EQUIPE + " — calibrable (IA 8.4)",
+        description="Effet de la régularité observée du service (retards, débordements) sur l'envie de s'abonner.",
+        ge=0, le=1,
+    )
+    incitation_communautaire: float = P(
+        unite="-", source=SRC_EQUIPE + " — calibrable (IA 8.4)",
+        description="Poids du taux d'abonnement du voisinage (même zone) dans la décision d'un ménage.", ge=0, le=1,
+    )
+    retard_tolere_jours: float = P(
+        unite="jours", source=SRC_MAIRIE,
+        description="Retard de pré-collecte au-delà duquel un abonné jette une part de ses déchets en dépôt sauvage.",
+        ge=0,
+    )
+    part_sauvage_en_retard: float = P(
+        unite="part/jour", source=SRC_MAIRIE,
+        description="Part des déchets en attente jetée chaque jour par un abonné quand le retard dépasse la tolérance.",
+        ge=0, le=1,
+    )
+    apport_volontaire_max: float = P(
+        unite="part", source=SRC_MAIRIE,
+        description="Part des déchets d'un non-abonné apportée au point de regroupement s'il est tout proche et "
+                    "non saturé.", ge=0, le=1,
+    )
+    distance_apport_km: float = P(
+        unite="km", source=SRC_MAIRIE,
+        description="Distance caractéristique de l'apport volontaire (la part est divisée par e tous les X km).", gt=0,
+    )
+    effet_surveillance: float = P(
+        unite="part", source=SRC_MAIRIE,
+        description="Baisse du dépôt sauvage dans une zone où la brigade a déjà verbalisé des pièges ou vérifié "
+                    "des dépotoirs (surveillance perçue).", ge=0, le=1,
+    )
+
+
+class VehiculePreCollecte(Strict):
+    type: str
+    part: float = Field(..., ge=0, le=1, description="Part des équipes équipées de ce véhicule.")
+    capacite_m3: float = Field(..., gt=0)
+    rotations_jour: float = Field(..., gt=0)
+
+
+class SimPreCollecte(Strict):
+    vehicules: list[VehiculePreCollecte] = P(unite="véhicules", source=SRC_MAIRIE,
+                                             description="Parc des pré-collecteurs (charrettes, tricycles…).",
+                                             min_length=1)
+    detour_max_points: int = P(
+        unite="points", source=SRC_EQUIPE,
+        description="Points voisins essayés quand le point habituel est plein ou inaccessible.", ge=0,
+    )
+    perte_detour: float = P(
+        unite="part", source=SRC_MAIRIE,
+        description="Capacité de pré-collecte perdue pour chaque détour vers un autre point (temps, distance).",
+        ge=0, le=1,
+    )
+    deversement_saturation: float = P(
+        unite="part", source=SRC_MAIRIE,
+        description="Part déversée en dépôt sauvage quand aucun point voisin n'a de place (le reste attend).",
+        ge=0, le=1,
+    )
+
+
+class SimPoints(Strict):
+    seuil_alerte: float = P(unite="part de capacité", source=SRC_MAIRIE,
+                            description="Remplissage déclenchant l'alerte de saturation.", gt=0, le=1)
+    taux_hors_service_jour: float = P(
+        unite="probabilité/jour", source=SRC_MAIRIE,
+        description="Probabilité qu'un point soit hors service un jour donné (dégradation, conflit de voisinage).",
+        ge=0, le=1,
+    )
+
+
+class SimSignalements(Strict):
+    probabilite_jour: float = P(
+        unite="probabilité/jour", source=SRC_MAIRIE + " (à mesurer avec la PWA)",
+        description="Chance qu'un dépotoir encore non signalé le soit dans la journée.", ge=0, le=1,
+    )
+    parts_sources: dict[str, float] = P(unite="part", source=SRC_MAIRIE,
+                                        description="Origine des signalements (citoyen, agent, capteur).")
+    fiabilite_sources: dict[str, float] = P(unite="part", source=SRC_MAIRIE,
+                                            description="Indice de confiance de chaque source (0 à 1).")
+    taux_fausses_alertes: float = P(
+        unite="par signalement réel", source=SRC_MAIRIE,
+        description="Fausses alertes (dépôt inexistant ou déjà traité) par signalement réel.", ge=0,
+    )
+    taux_pieges: float = P(unite="par signalement réel", source=SRC_MAIRIE,
+                           description="Signalements piégés ou malveillants par signalement réel.", ge=0)
+    taux_doublons: float = P(unite="par signalement réel", source=SRC_MAIRIE,
+                             description="Signalements en double d'un même dépotoir.", ge=0)
+    detection_doublons: float = P(
+        unite="part", source="Circuit d'ingestion (contrôles automatiques)",
+        description="Part des doublons écartés automatiquement (distance et fenêtre de temps).", ge=0, le=1,
+    )
+    rejet_coordonnees: float = P(
+        unite="part", source="Circuit d'ingestion (contrôles automatiques)",
+        description="Part des fausses alertes écartées sans visite (coordonnées hors zone, incohérentes).",
+        ge=0, le=1,
+    )
+    rayon_sensible_m: float = P(unite="m", source=SRC_EQUIPE,
+                                description="Un dépotoir à moins de ce rayon d'une école, d'un marché ou d'un "
+                                            "centre de santé (OSM) est prioritaire.", gt=0)
+    part_sensible_sans_osm: float = P(unite="part", source=SRC_EQUIPE,
+                                      description="Part des dépotoirs supposés sensibles si les lieux OSM manquent.",
+                                      ge=0, le=1)
+
+
+class SimBrigade(Strict):
+    part_verification: float = P(unite="part de l'effectif", source=SRC_MAIRIE,
+                                 description="Agents affectés aux vérifications sur le terrain.", ge=0, le=1)
+    verifications_agent_jour: float = P(unite="visites/agent/jour", source=SRC_MAIRIE,
+                                        description="Visites de vérification par agent et par jour.", ge=0)
+    erreur_estimation_volume: float = P(unite="part", source=SRC_MAIRIE,
+                                        description="Erreur relative de l'estimation du volume sur place.", ge=0, le=1)
+    seuil_camion_m3: float = P(unite="m³", source=SRC_MAIRIE,
+                               description="Au-delà, un dépotoir vérifié demande un camion ; en deçà, la brigade "
+                                           "l'enlève à la main.", gt=0)
+    cout_verification_fcfa: float = P(unite="FCFA/visite", source=SRC_MAIRIE,
+                                      description="Coût d'une visite de vérification (déplacement, vacation).", ge=0)
+    cout_m3_nettoye_fcfa: float = P(unite="FCFA/m³", source=SRC_MAIRIE,
+                                    description="Coût du nettoyage manuel par la brigade.", ge=0)
+    delai_critique_jours: float = P(
+        unite="jours", source=SRC_MAIRIE,
+        description="Au-delà de ce délai après validation, un dépotoir non enlevé attire d'autres dépôts.", ge=0,
+    )
+    proliferation_jour: float = P(unite="part/jour", source=SRC_MAIRIE,
+                                  description="Croissance quotidienne d'un dépotoir validé au-delà du délai critique.",
+                                  ge=0, le=1)
+
+
+class SimMairie(Strict):
+    maintenance_preventive_jours: int = P(
+        unite="jours", source=SRC_MAIRIE,
+        description="Chaque camion est immobilisé 1 jour tous les N jours pour maintenance préventive (0 = aucune).",
+        ge=0,
+    )
+    duree_panne_jours: tuple[int, int] = P(unite="jours", source=SRC_MAIRIE,
+                                           description="Durée d'une panne : tirée entre ces deux bornes.")
+    cout_reparation_fcfa: float = P(unite="FCFA/panne", source=SRC_MAIRIE,
+                                    description="Coût moyen d'une réparation (maintenance curative).", ge=0)
+    cout_traitement_t_fcfa: float = P(unite="FCFA/t", source=SRC_MAIRIE,
+                                      description="Coût de traitement ou d'enfouissement au site final.", ge=0)
+    voyages_max_jour: float = P(unite="voyages/camion/jour", source=SRC_MAIRIE,
+                                description="Voyages qu'un camion peut faire dans sa journée (capacité libre).", gt=0)
+    distance_voyage_km: float = P(unite="km", source=SRC_MAIRIE,
+                                  description="Distance moyenne d'un voyage hors tournée (dépotoir, passage en plus).",
+                                  gt=0)
+    seuil_alerte_budget: float = P(
+        unite="part", source=SRC_MAIRIE,
+        description="Dépenses cumulées / budget au prorata au-delà desquelles la mairie passe en mode économie.",
+        gt=0,
+    )
+    delai_implantation_point_jours: int = P(
+        unite="jours", source=SRC_MAIRIE,
+        description="Délai entre l'apparition d'un nouveau quartier et l'ouverture du point de regroupement proposé.",
+        ge=0,
+    )
+    frequence_dynamique: bool = P(unite="-", source=SRC_EQUIPE,
+                                  description="Passages en plus sur les points en alerte et les dépotoirs validés.")
+    seuil_reoptimisation_satures: int = P(
+        unite="points", source=SRC_EQUIPE,
+        description="Nombre de points saturés qui déclenche une réoptimisation (pic de saturation).", ge=1,
+    )
+
+
+class SimPluies(Strict):
+    baisse_capacite_camions: float = P(unite="part", source=SRC_MAIRIE,
+                                       description="Capacité de collecte perdue (vitesse réduite, enlisement).",
+                                       ge=0, le=1)
+    part_points_inaccessibles: float = P(
+        unite="part", source=SRC_MAIRIE + " (à croiser avec la carte des bas-fonds)",
+        description="Points en bas-fond ou sur piste non revêtue inaccessibles aux camions par temps de pluie.",
+        ge=0, le=1,
+    )
+    ruissellement_jour: float = P(unite="part du stock/jour", source=SRC_MAIRIE,
+                                  description="Part des dépôts sauvages entraînée vers les caniveaux par jour de pluie.",
+                                  ge=0, le=1)
+
+
+class EvenementSim(Strict):
+    type: Literal["pluies", "panne", "nouveau_quartier", "pic_signalements", "depotoir"]
+    jour: int = Field(..., ge=1)
+    fin: int | None = Field(None, ge=1, description="pluies, pic : dernier jour inclus.")
+    camions: int | None = Field(None, ge=1, description="panne : nombre de camions immobilisés.")
+    duree_jours: int | None = Field(None, ge=1, description="panne : durée d'immobilisation.")
+    nom: str | None = None
+    population: int | None = Field(None, gt=0, description="nouveau quartier : population initiale.")
+    polygone: list[tuple[float, float]] | None = Field(None, min_length=3, description="nouveau quartier : [lon, lat].")
+    equipement_routier: float | None = Field(None, ge=0, le=1, description="nouveau quartier : desserte (0 à 1).")
+    avec_point: bool | None = Field(None, description="nouveau quartier : point de regroupement déjà installé.")
+    facteur: float | None = Field(None, gt=0, description="pic : multiplicateur des signalements.")
+    secteur: str | None = Field(None, description="pluies : zone touchée (nom de zone du plan) ; absent = toute la ville.")
+    facteur_vitesse: float | None = Field(None, gt=0, le=1, description="pluies : vitesse des camions (1 = normale).")
+    camions_ids: list[str] | None = Field(None, description="panne : identifiants précis (ex. benne_tasseuse-03).")
+    lon: float | None = Field(None, ge=-180, le=180, description="depotoir : position signalée.")
+    lat: float | None = Field(None, ge=-90, le=90, description="depotoir : position signalée.")
+    volume_m3: float | None = Field(None, gt=0, le=10000, description="depotoir : volume signalé.")
+
+    @model_validator(mode="after")
+    def _complet(self) -> EvenementSim:
+        manque = {"pluies": ["fin"], "panne": ["duree_jours"], "pic_signalements": ["fin", "facteur"],
+                  "nouveau_quartier": ["population", "polygone"], "depotoir": ["lon", "lat", "volume_m3"]}[self.type]
+        if self.type == "panne" and not self.camions and not self.camions_ids:
+            raise ValueError("événement panne : camions ou camions_ids obligatoire")
+        absents = [c for c in manque if getattr(self, c) is None]
+        if absents:
+            raise ValueError(f"événement {self.type} : {', '.join(absents)} obligatoire(s)")
+        if self.fin is not None and self.fin < self.jour:
+            raise ValueError("événement : fin avant le début")
+        return self
+
+
 class Simulation(Strict):
     duree_jours: int = P(unite="jours", source=SRC_EQUIPE, description="Horizon simulé.", ge=1)
     repetitions: int = P(unite="tirages", source=SRC_EQUIPE, description="Nombre de tirages pour les intervalles.", ge=1)
@@ -323,6 +582,18 @@ class Simulation(Strict):
     stock_sauvage_initial_m3: float = P(
         unite="m³", source=SRC_MAIRIE + " (à estimer avec les signalements vérifiés)",
         description="Volume déjà accumulé dans les dépotoirs sauvages au début de la simulation.", ge=0,
+    )
+    menages: SimMenages = P(unite="-", source=SRC_MAIRIE, description="Production et comportements des ménages.")
+    precollecte: SimPreCollecte = P(unite="-", source=SRC_MAIRIE, description="Véhicules et règles des pré-collecteurs.")
+    points: SimPoints = P(unite="-", source=SRC_MAIRIE, description="États des points de regroupement.")
+    signalements: SimSignalements = P(unite="-", source=SRC_MAIRIE,
+                                      description="Signalements de dépotoirs : sources, fausses alertes, pièges.")
+    brigade: SimBrigade = P(unite="-", source=SRC_MAIRIE, description="Vérification et nettoyage par la brigade Laabal.")
+    mairie: SimMairie = P(unite="-", source=SRC_MAIRIE, description="Flotte, maintenance, budget, fréquences, traitement.")
+    pluies: SimPluies = P(unite="-", source=SRC_MAIRIE, description="Effets de la saison des pluies sur la collecte.")
+    evenements: list[EvenementSim] = P(
+        unite="événements", source="Scénario",
+        description="Événements datés injectés pendant la simulation (pluies, pannes, nouveau quartier, pic).",
     )
 
 
@@ -341,6 +612,7 @@ class Parametres(Strict):
     meta: Meta
     zone: Zone
     population: Population
+    demande: Demande
     dechets: Dechets
     abonnement: Abonnement
     precollecte: PreCollecte

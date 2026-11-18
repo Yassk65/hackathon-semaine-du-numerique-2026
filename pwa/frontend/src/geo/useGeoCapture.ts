@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { CapturedPosition } from "../report/build";
 import { GeoCapture, type GeoState } from "./geoCapture";
 
 /** Démarre la capture GPS au montage de l'écran « Signaler », l'arrête au démontage. */
@@ -16,6 +17,7 @@ export function useGeoCapture() {
   return {
     state,
     restart: () => ref.current?.start(),
+    seed: (pos: CapturedPosition) => ref.current?.seed(pos),
     /** Fige la meilleure position (au moment d'enregistrer). */
     finish: () => {
       ref.current?.finish();

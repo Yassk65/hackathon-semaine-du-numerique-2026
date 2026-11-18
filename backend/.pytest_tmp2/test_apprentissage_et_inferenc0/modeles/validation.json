@@ -1,0 +1,113 @@
+{
+  "methode": "lightgbm",
+  "origine": "estimee",
+  "donnees_entrainement": "synthetiques",
+  "avertissement": "Foyers synthétiques tirés au hasard. Une bonne AUC ne démontre aucune capacité prédictive sur le terrain.",
+  "variables": [
+    "densite",
+    "voirie_residentielle_m",
+    "part_non_revetue",
+    "distance_revetue",
+    "distance_regroupement",
+    "non_servie",
+    "distance_marche",
+    "distance_ecole",
+    "distance_decharge",
+    "lieux_500m",
+    "maille_7j",
+    "voisins_7j",
+    "maille_30j",
+    "voisins_30j",
+    "pluies"
+  ],
+  "mailles": 200,
+  "positives_distinctes": 67,
+  "dates_reference": 17,
+  "temporelle": {
+    "exemples_test": 1000,
+    "lightgbm": {
+      "auc": 1.0,
+      "brier": 6.839198004685945e-05
+    },
+    "densite": {
+      "auc": 0.5,
+      "brier": 0.665
+    }
+  },
+  "spatiale": {
+    "exemples_test": 3400,
+    "lightgbm": {
+      "auc": 1.0,
+      "brier": 6.844376445911123e-05
+    },
+    "densite": {
+      "auc": 0.5,
+      "brier": 0.665
+    }
+  },
+  "importance": [
+    {
+      "variable": "maille_7j",
+      "gain": 22521.530879974365
+    },
+    {
+      "variable": "voirie_residentielle_m",
+      "gain": 1.6772152763172432e-12
+    },
+    {
+      "variable": "distance_revetue",
+      "gain": 1.0100816862537157e-12
+    },
+    {
+      "variable": "voisins_30j",
+      "gain": 1.3944422470994766e-13
+    },
+    {
+      "variable": "part_non_revetue",
+      "gain": 2.731153042502233e-14
+    },
+    {
+      "variable": "maille_30j",
+      "gain": 7.105429898699844e-15
+    },
+    {
+      "variable": "densite",
+      "gain": 0.0
+    },
+    {
+      "variable": "distance_regroupement",
+      "gain": 0.0
+    },
+    {
+      "variable": "non_servie",
+      "gain": 0.0
+    },
+    {
+      "variable": "distance_marche",
+      "gain": 0.0
+    },
+    {
+      "variable": "distance_ecole",
+      "gain": 0.0
+    },
+    {
+      "variable": "distance_decharge",
+      "gain": 0.0
+    },
+    {
+      "variable": "lieux_500m",
+      "gain": 0.0
+    },
+    {
+      "variable": "voisins_7j",
+      "gain": 0.0
+    },
+    {
+      "variable": "pluies",
+      "gain": 0.0
+    }
+  ],
+  "generation": "69ca118e6c1f4e8a8f244f04f2cb5ba7",
+  "entrainement_s": 2.6894,
+  "inference_modele_ms": 11.844
+}

@@ -31,6 +31,9 @@ def etape(texte: str) -> None:
 
 def main() -> None:
     appareil = str(uuid.uuid4())
+    from connexion_plateforme import client
+
+    plateforme = client(PLATEFORME)
     with httpx.Client(timeout=30) as http:
         etape("Connexion de l'agent sur la PWA")
         r = http.post(f"{PWA}/api/auth/login", json={"username": AGENT, "password": MOT_DE_PASSE, "deviceId": appareil})
@@ -59,17 +62,17 @@ def main() -> None:
         print("  photo PWA :", r.status_code)
 
         etape("Pont : PWA → plateforme")
-        print(" ", http.post(f"{PLATEFORME}/api/pont-pwa/synchroniser").json())
-        s = http.get(f"{PLATEFORME}/api/signalements/{rid}").json()
+        print(" ", plateforme.post("/api/pont-pwa/synchroniser").json())
+        s = plateforme.get(f"/api/signalements/{rid}").json()
         print("  plateforme :", s["statut"], [m["code"] for m in s["motifs"]], "photo attendue :", s["photo_attendue"])
 
         etape("Décision Laabal sur la plateforme")
-        r = http.post(f"{PLATEFORME}/api/signalements/{rid}/decision",
+        r = plateforme.post(f"/api/signalements/{rid}/decision",
                       json={"decision": "confirmer", "motif": "Vu sur place (démo)", "equipe": "Laabal 2"})
         print("  ", r.status_code, r.json().get("statut"))
 
         etape("Pont : plateforme → PWA, puis l'agent consulte ses statuts")
-        print(" ", http.post(f"{PLATEFORME}/api/pont-pwa/synchroniser").json())
+        print(" ", plateforme.post("/api/pont-pwa/synchroniser").json())
         r = http.get(f"{PWA}/api/reports/status", params={"ids": rid}, headers=entetes)
         print("  vu par l'agent :", r.status_code, r.json())
 

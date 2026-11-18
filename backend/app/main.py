@@ -16,19 +16,39 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from app import __version__, db
+from app.ai import import_intelligent
 from app.ingest import decisions as dec
 from app.ingest.schema import SCHEMA_VERSION, ConfigTerrain, Motif, ReponseErreur
 from app.ingest.service import PHOTO_COTE_MAX_PX, PHOTO_OCTETS_MAX, Ingesteur
 from app.params import docs as pdocs
 from app.params.loader import ErreurParametres, charger, dict_effectif, lister_scenarios
-from app.params.models import Parametres
+from app.params.models import EvenementSim, Parametres
 from app.plan import calcul as plan_calcul
 
 LOT_MAX = 500
+
+
+class DemandeConnexion(BaseModel):
+    identifiant: str = Field(..., min_length=1, max_length=40)
+    mot_de_passe: str = Field(..., min_length=1, max_length=200)
+
+
+class NouveauCompte(BaseModel):
+    identifiant: str
+    nom: str = ""
+    role: str
+    mot_de_passe: str
+
+
+class ModifCompte(BaseModel):
+    nom: str | None = None
+    role: str | None = None
+    actif: bool | None = None
+    mot_de_passe: str | None = None
 
 
 class DemandePlan(BaseModel):
@@ -55,6 +75,19 @@ class DemandeSimulation(BaseModel):
     jours: int | None = Field(None, ge=1, le=365)
     repetitions: int | None = Field(None, ge=1, le=20)
     intervention: InterventionSimulation | None = None
+    evenements: list[EvenementSim] | None = Field(
+        None, description="Événements datés ajoutés à ceux du scénario : pluies, panne, nouveau quartier, pic.")
+
+
+class DemandeExportSimulation(DemandeSimulation):
+    jour: int | None = Field(None, ge=1, le=365, description="Jour exporté (défaut : fin de l'horizon).")
+
+
+class DemandeConsole(BaseModel):
+    texte: str = Field(..., min_length=1, max_length=2000, description="Incident, météo ou consigne en texte libre.")
+    plan_id: int | None = None
+    jour: int = Field(1, ge=1, le=365, description="Jour d'application par défaut (si le texte n'en donne pas).")
+    jours: int = Field(90, ge=1, le=365, description="Horizon de la simulation (les dates sont bornées).")
 
 
 def _json(code: int, modele: Any) -> JSONResponse:
@@ -72,6 +105,7 @@ def create_app(
     maintenant: Callable[[], datetime] | None = None,
     dossier_photos: Path | None = None,
     reseau=None,
+    auth: bool | None = None,
 ) -> FastAPI:
     params = params or charger()
     cx: sqlite3.Connection = db.connecter(chemin_db)
@@ -80,6 +114,9 @@ def create_app(
 
     app = FastAPI(title="Assainissement de Ouaga — API", version=__version__,
                   description="Contrat PWA : docs/CONTRAT_PWA_API.md")
+    from fastapi.middleware.gzip import GZipMiddleware
+
+    app.add_middleware(GZipMiddleware, minimum_size=2000)  # plans (≈ 1,5 Mo) et fond de carte (≈ 5 Mo) compressés
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "https://localhost:5173", "http://localhost:5174",
@@ -87,6 +124,77 @@ def create_app(
         allow_methods=["*"], allow_headers=["*"],
     )
     app.state.cx, app.state.ingesteur, app.state.params = cx, ing, params
+
+    # ------------------------------------------------------------------ authentification et rôles
+    from app import auth as authn
+
+    authn.initialiser(cx)
+    app.state.auth = (os.environ.get("OUAGA_AUTH", "1") != "0") if auth is None else auth
+
+    @app.middleware("http")
+    async def controle_acces(request: Request, call_next):
+        chemin, methode = request.url.path, request.method
+        if (not app.state.auth or methode == "OPTIONS" or not chemin.startswith("/api/")
+                or authn.est_public(methode, chemin)):
+            return await call_next(request)
+        entete = request.headers.get("authorization", "")
+        jeton = entete[7:].strip() if entete.lower().startswith("bearer ") else ""
+        utilisateur = authn.utilisateur_du_jeton(cx, jeton) if jeton else None
+        if not utilisateur:
+            return JSONResponse(status_code=401, content={"detail": "Connexion requise"},
+                                headers={"WWW-Authenticate": "Bearer"})
+        autorises = authn.roles_autorises(methode, chemin)
+        if utilisateur["role"] not in autorises:
+            return JSONResponse(status_code=403, content={
+                "detail": "Action réservée aux rôles : " + ", ".join(r for r in authn.ROLES if r in autorises)})
+        request.state.utilisateur = utilisateur
+        request.state.jeton = jeton
+        return await call_next(request)
+
+    @app.post("/api/auth/connexion")
+    def connexion(demande: DemandeConnexion) -> dict:
+        try:
+            resultat = authn.connexion(cx, demande.identifiant.strip(), demande.mot_de_passe)
+        except authn.Bloque as e:
+            raise HTTPException(429, str(e)) from e
+        if not resultat:
+            raise HTTPException(401, "Identifiant ou mot de passe incorrect")
+        jeton, utilisateur, expire = resultat
+        return {"jeton": jeton, "utilisateur": utilisateur, "expire_le": expire}
+
+    @app.get("/api/auth/moi")
+    def moi(request: Request) -> dict:
+        if not app.state.auth:
+            return {"identifiant": "dev", "nom": "Mode développement (sans authentification)", "role": "admin",
+                    "actif": True, "auth": False}
+        return {**request.state.utilisateur, "auth": True}
+
+    @app.post("/api/auth/deconnexion", status_code=204)
+    def deconnexion(request: Request) -> Response:
+        if app.state.auth:
+            authn.deconnexion(cx, request.state.jeton)
+        return Response(status_code=204)
+
+    @app.get("/api/utilisateurs")
+    def comptes() -> list[dict]:
+        return authn.lister(cx)
+
+    @app.post("/api/utilisateurs", status_code=201)
+    def creer_compte(compte: NouveauCompte) -> dict:
+        try:
+            return authn.creer(cx, compte.identifiant, compte.nom, compte.role, compte.mot_de_passe)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.patch("/api/utilisateurs/{uid}")
+    def modifier_compte(uid: int, modif: ModifCompte) -> dict:
+        try:
+            return authn.modifier(cx, uid, role=modif.role, actif=modif.actif, mot_de_passe=modif.mot_de_passe,
+                                  nom=modif.nom)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
     app.state.reseau = reseau  # None → réseau OSM réel chargé à la demande
 
     # ------------------------------------------------------------------ santé / config terrain
@@ -155,6 +263,14 @@ def create_app(
             raise HTTPException(404, "Signalement inconnu")
         return _json(200, rep)
 
+    @app.get("/api/signalements/{id_}/photo")
+    def photo_signalement(id_: str) -> FileResponse:
+        ligne = cx.execute("SELECT chemin FROM photos WHERE signalement_id = ?", (id_,)).fetchone()
+        if ligne is None or not Path(ligne["chemin"]).is_file():
+            raise HTTPException(404, "Aucune photographie disponible")
+        return FileResponse(ligne["chemin"], media_type="image/jpeg",
+                            headers={"Cache-Control": "private, no-store"})
+
     @app.get("/api/signalements")
     def statuts_appareil(appareil: str = Query(..., description="UUID de l'appareil")) -> list[dict]:
         return [r.model_dump(mode="json") for r in ing.statuts_appareil(appareil)]
@@ -162,11 +278,13 @@ def create_app(
     # ------------------------------------------------------------------ Laabal
 
     @app.get("/api/laabal/file")
-    def file_laabal(limite: int = 200) -> list[dict]:
+    def file_laabal(limite: int = 1000) -> list[dict]:
+        # Terrain d'abord : les vrais signalements (PWA) ne doivent jamais être coupés par la limite au profit du
+        # jeu synthétique de démonstration.
         lignes = cx.execute(
             """SELECT id, lon, lat, cree_le, type_depot, volume, volume_m3, origine, motifs_json, score_priorite,
                photo_recue FROM signalements WHERE statut = 'a_verifier'
-               ORDER BY score_priorite DESC, cree_le LIMIT ?""", (limite,)
+               ORDER BY origine = 'terrain' DESC, score_priorite DESC, cree_le LIMIT ?""", (limite if limite > 0 else -1,)  # ≤ 0 : sans limite (tableau de bord)
         ).fetchall()
         return [{**dict(r), "motifs": json.loads(r["motifs_json"])} for r in lignes]
 
@@ -197,7 +315,7 @@ def create_app(
                 "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
                 "properties": {
                     "id": r["id"], "statut": r["statut"], "origine": r["origine"], "type_depot": r["type_depot"],
-                    "volume": r["volume"], "volume_m3": r["volume_m3"], "cree_le": r["cree_le"],
+                    "volume": r["volume"], "volume_m3": r["volume_m3"], "cree_le": r["cree_le"], "equipe": r["equipe"],
                     "motifs": json.loads(r["motifs_json"]), "score_priorite": r["score_priorite"],
                     "fusionne_dans": r["fusionne_dans"], "photo": bool(r["photo_recue"]),
                 },
@@ -240,6 +358,13 @@ def create_app(
         """Recalcule le plan (placement + tournées) pour un scénario. Bloquant, < 30 s visé."""
         try:
             p = charger(demande.scenario, demande.surcharges)
+            importes = import_intelligent.points_pour_plan(cx)
+            if importes:  # points de regroupement importés (jeu du jury, mairie) : conservés comme points existants
+                from app.params.models import Site
+
+                pr = p.points_regroupement
+                existants = [*pr.existants, *(Site(**x) for x in importes)]
+                p = p.model_copy(update={"points_regroupement": pr.model_copy(update={"existants": existants})})
         except ErreurParametres as e:
             raise HTTPException(422, str(e)) from e
         if not verrou_plan.acquire(blocking=False):
@@ -274,7 +399,9 @@ def create_app(
             out.append({"id": r["id"], "scenario": r["scenario"], "calcule_le": r["calcule_le"],
                         "duree_s": pl.get("duree_s"), "indicateurs": pl.get("indicateurs"),
                         "controles_ok": sum(c["ok"] for c in pl.get("controles", [])),
-                        "controles": len(pl.get("controles", []))})
+                        "controles": len(pl.get("controles", [])),
+                        # Réglages du plan : le tableau de bord retrouve un plan enregistré sans tous les télécharger.
+                        "surcharges": pl.get("surcharges") or {}})
         return out
 
     @app.get("/api/plans/{id_}")
@@ -286,12 +413,7 @@ def create_app(
 
     # ------------------------------------------------------------------ simulation
 
-    @app.post("/api/simulation")
-    def simuler(demande: DemandeSimulation) -> dict:
-        """Simule un plan sur N jours (multi-acteurs, graine fixe). Permet le « et si » : un plan calculé
-        pour un scénario peut être simulé avec les paramètres d'un autre."""
-        from app.sim.executer import simuler as lancer
-
+    def _preparer_simulation(demande: DemandeSimulation):
         if demande.plan_id is not None:
             r = cx.execute("SELECT id, plan_json FROM plans WHERE id = ?", (demande.plan_id,)).fetchone()
             plan = {"id": r["id"], **json.loads(r["plan_json"])} if r else None
@@ -306,19 +428,104 @@ def create_app(
             p = charger(scenario, surcharges)
         except ErreurParametres as e:
             raise HTTPException(422, str(e)) from e
+        from app.sim.executer import avec_evenements
         from app.sim.modele import Leviers
 
+        p = avec_evenements(p, demande.evenements)
+        horizon = demande.jours or p.simulation.duree_jours
+        trop_tard = [e for e in p.simulation.evenements if e.jour > horizon]
+        if trop_tard:
+            raise HTTPException(422, f"Événement au jour {trop_tard[0].jour} : au-delà de l'horizon ({horizon} jours).")
         action = demande.intervention
-        if action and action.jour > (demande.jours or p.simulation.duree_jours):
+        if action and action.jour > horizon:
             raise HTTPException(422, "La date de l’intervention dépasse l’horizon simulé.")
         if action and action.subvention_fcfa > p.abonnement.prix_mensuel_fcfa:
             raise HTTPException(422, "L’aide mensuelle dépasse le prix de l’abonnement.")
-        resultat = lancer(p, plan, demande.jours, demande.repetitions,
-                          leviers=Leviers(**action.model_dump(exclude={"jour"})) if action else None,
+        leviers = Leviers(**action.model_dump(exclude={"jour"})) if action else None
+        return plan, p, scenario, horizon, action, leviers
+
+    @app.post("/api/simulation")
+    def simuler(demande: DemandeSimulation) -> dict:
+        """Simule un plan sur N jours (multi-agents, événements datés, graine fixe). Permet le « et si » : un plan
+        calculé pour un scénario peut être simulé avec les paramètres d'un autre."""
+        from app.sim.executer import simuler as lancer
+
+        plan, p, scenario, _, action, leviers = _preparer_simulation(demande)
+        resultat = lancer(p, plan, demande.jours, demande.repetitions, leviers=leviers,
                           jour_intervention=action.jour if action else 1)
         resultat["intervention"] = action.model_dump() if action else None
         resultat["scenario_parametres"] = scenario or "reference"
         return resultat
+
+    @app.post("/api/simulation/geojson")
+    def exporter_simulation(demande: DemandeExportSimulation) -> JSONResponse:
+        """État simulé (premier tirage) au jour demandé, en GeoJSON ouvert : points de regroupement, dépotoirs
+        et leur cycle de vie, tournées, secteurs et nouveaux quartiers, zones touchées par les pluies."""
+        from app.geo.zone import arrondissements as charger_zones
+        from app.sim.executer import etat_geojson, executer
+
+        plan, p, scenario, horizon, action, leviers = _preparer_simulation(demande)
+        jour = min(demande.jour or horizon, horizon)
+        m, _ = executer(p, plan, jour, p.meta.graine, leviers, action.jour if action else 1)
+        try:
+            secteurs = charger_zones(p)
+        except Exception:  # noqa: BLE001 - l'export reste utile sans les limites des secteurs
+            secteurs = None
+        corps = etat_geojson(m, secteurs, scenario or "reference")
+        nom = f"simulation_plan{plan.get('id')}_{scenario or 'reference'}_jour{jour}.geojson"
+        return JSONResponse(corps, media_type="application/geo+json",
+                            headers={"Content-Disposition": f'attachment; filename="{nom}"'})
+
+    # ------------------------------------------------------------------ IA : console d'événements en langage naturel
+
+    @app.post("/api/ia/console")
+    def console_evenements(demande: DemandeConsole) -> dict:
+        """Texte libre → actions structurées (Claude, sinon règles locales) → événements de simulation.
+        Aperçu seulement : rien n'est appliqué tant que l'utilisateur ne confirme pas."""
+        import time as _time
+
+        from app.ai.console import interpreter, resoudre
+        from app.geo.zone import arrondissements as charger_zones
+
+        t0 = _time.perf_counter()
+        plan = None
+        if demande.plan_id is not None:
+            r = cx.execute("SELECT id, plan_json FROM plans WHERE id = ?", (demande.plan_id,)).fetchone()
+            plan = {"id": r["id"], **json.loads(r["plan_json"])} if r else None
+        plan = plan or plan_calcul.dernier(cx)
+        actions, source, remarque = interpreter(demande.texte)
+        res = resoudre(actions, params, plan, charger_zones(params), demande.jour, demande.jours)
+        n = len(res.evenements)
+        resume = (f"L'IA a détecté {n} perturbation{'s' if n > 1 else ''}. Confirmer l'injection dans la simulation ?"
+                  if n else "Aucune perturbation exploitable détectée : reformulez (lieu, camion, volume, durée).")
+        return {"actions": actions.model_dump(), "evenements": [e.model_dump(exclude_none=True) for e in res.evenements],
+                "lignes": res.lignes, "avertissements": res.avertissements, "source": source, "remarque": remarque,
+                "resume": resume, "duree_s": round(_time.perf_counter() - t0, 2)}
+
+    # ------------------------------------------------------------------ IA : import intelligent d'un jeu inconnu
+
+    @app.post("/api/import/intelligent")
+    async def import_intelligent_route(request: Request, nom: str = Query("donnees.csv", max_length=200),
+                                       appliquer: bool = Query(True)) -> dict:
+        """CSV, Excel, GeoJSON/JSON, Shapefile (.zip) : lecture, association des colonnes, géocodage, intégration.
+        Ne plante jamais : un fichier piégé ou illisible donne un rapport."""
+        from app.geo.zone import arrondissements as charger_zones
+
+        octets = await request.body()
+        if len(octets) > 30 * 1024 * 1024:
+            raise HTTPException(413, "Fichier trop lourd (30 Mo au plus)")
+        return import_intelligent.importer(octets, nom, params, cx, ing, charger_zones(params), plan_calcul.dernier(cx),
+                                           appliquer=appliquer)
+
+    @app.get("/api/import/intelligent/donnees")
+    def donnees_importees() -> dict:
+        """Points de regroupement et zones importés (GeoJSON)."""
+        return import_intelligent.donnees_importees(cx)
+
+    @app.post("/api/import/intelligent/vider")
+    def vider_imports() -> dict:
+        """Retire les points et zones importés (les signalements restent : ils ont suivi le circuit commun)."""
+        return import_intelligent.vider(cx)
 
     # ------------------------------------------------------------------ IA (8.5) : diagnostic et arbitrage de crise
 
@@ -352,6 +559,20 @@ def create_app(
             raise HTTPException(409, "Arbitrage IA désactivé dans les paramètres (ia.arbitrage_crise)")
         return arbitrer(p, plan, arr(p), jours=demande.jours)
 
+    # ------------------------------------------------------------------ fond de carte hors ligne
+
+    @app.get("/api/fond/carte.geojson")
+    def fond_de_carte() -> Response:
+        """Routes et contour de la commune tirés de l'instantané OSM local (si les tuiles en ligne manquent)."""
+        from app.geo import fond
+
+        try:
+            contenu = fond.fichier(_reseau_app(), params)
+        except FileNotFoundError as e:
+            raise HTTPException(503, f"Réseau routier absent : {e}") from e
+        return Response(contenu, media_type="application/geo+json",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
     # ------------------------------------------------------------------ réseau : tronçons (événements en direct)
 
     @app.get("/api/reseau/troncon")
@@ -380,7 +601,10 @@ def create_app(
     @app.post("/api/pont-pwa/synchroniser")
     def synchroniser_pwa() -> dict:
         """Aller : rapports de la PWA → circuit d'ingestion. Retour : statuts Laabal → PWA."""
-        return pont_pwa.synchroniser(cx, ing)
+        try:
+            return pont_pwa.synchroniser(cx, ing)
+        except Exception as e:  # PWA distante injoignable, clé refusée… : message clair plutôt qu'une 500
+            raise HTTPException(502, f"PWA injoignable ou refus : {e}") from e
 
     @app.get("/api/pont-pwa/etat")
     def etat_pont_pwa() -> dict:
@@ -395,10 +619,13 @@ def create_app(
             while True:
                 try:
                     pont_pwa.synchroniser(cx, ing)
-                except Exception:
+                    pont_pwa.DERNIERE_ERREUR = None
+                except Exception as e:  # noqa: BLE001 - la boucle ne doit jamais mourir
                     import logging
 
-                    logging.getLogger("pont_pwa").exception("Synchronisation PWA en échec")
+                    if str(e) != pont_pwa.DERNIERE_ERREUR:  # une ligne par panne, pas une toutes les 10 s
+                        logging.getLogger("pont_pwa").warning("Synchronisation PWA en échec : %s", e)
+                    pont_pwa.DERNIERE_ERREUR = str(e)
                 _time.sleep(intervalle)
 
         threading.Thread(target=boucle, name="pont-pwa", daemon=True).start()
@@ -407,8 +634,10 @@ def create_app(
 
     from app.api import exports
     from app.api import prediction as routes_prediction
+    from app.api import simulations as routes_simulations
 
     app.include_router(exports.router)
+    app.include_router(routes_simulations.router)  # moteur multi-acteurs Mesa (tableau de scénarios)
     app.include_router(routes_prediction.router)  # IA 8.1 (tâche Codex n°2)
 
     # ------------------------------------------------------------------ paramètres / zone

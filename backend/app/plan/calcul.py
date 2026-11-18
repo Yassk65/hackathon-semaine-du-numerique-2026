@@ -241,6 +241,7 @@ def calculer(
     return {
         "scenario": scenario or "reference",
         "nom": params.meta.nom,
+        "saison": params.reseau.saison.value,  # la simulation n'applique pas deux fois la baisse de vitesse
         "calcule_le": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "duree_s": duree,
         "chrono_s": chrono,

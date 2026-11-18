@@ -14,7 +14,8 @@ export function Parametres({ scenario, scenarios, comparer, revision, surcharges
     return valeur === undefined ? l : { ...l, valeur }
   }).filter(l => (l.chemin + l.description).toLowerCase().includes(search.toLowerCase()) && (!comparer || JSON.stringify(l.valeur) !== JSON.stringify(valeurs.get(l.chemin)?.valeur)))
   const format = (l?: LigneParametre) => !l ? '—' : typeof l.valeur === 'object' ? JSON.stringify(l.valeur) : String(l.valeur)
-  return <div className="page"><header><h1>{comparer ? 'Comparaison des scénarios' : 'Scénarios et paramètres'}</h1><p>{comparer ? 'Écarts entre les paramètres du scénario actif et ceux du scénario de comparaison.' : 'Inventaire des paramètres du scénario ' + lib(scenario) + '.'}</p></header>
+  return <div className="page"><header><h1>{comparer ? 'Comparaison des scénarios' : 'Paramètres des scénarios'}</h1><p>{comparer ? 'Écarts entre les paramètres du scénario actif et ceux du scénario de comparaison.' : 'Inventaire des paramètres du scénario ' + lib(scenario) + '.'}</p></header>
+    <p><a href={comparer ? '#scenarios' : '#comparaison'}>{comparer ? 'Modifier les paramètres' : 'Comparer les paramètres de deux scénarios'}</a></p>
     {children}
     <div className="filters">{comparer && <label>Comparer aux valeurs initiales de <select value={autre} onChange={e => setAutre(e.target.value)}>{scenarios.map(s => <option value={s} key={s}>{lib(s)}</option>)}</select></label>}
     <input aria-label="Rechercher un paramètre" placeholder="Rechercher un paramètre…" value={search} onChange={e => setSearch(e.target.value)} /></div>

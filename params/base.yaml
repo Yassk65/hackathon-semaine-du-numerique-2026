@@ -21,6 +21,12 @@ population:
   total: 2700000           # ordre de grandeur, pas un recensement
   taille_menage: 5.0
 
+demande:
+  open_buildings: true     # répartition selon le bâti Google Open Buildings (repli : voirie OSM)
+  confiance_min: 0.70
+  aire_min_m2: 12
+  aire_max_m2: 600
+
 dechets:
   production_kg_hab_jour: 0.6
   densite_kg_m3: 400
@@ -78,6 +84,7 @@ reseau:
   saison: seche
   penalite_non_revetu_pluies: 3.0
   fermer_non_revetu_pluies: false
+  baisse_vitesse_pluies: 0.2      # −20 % de vitesse sur toutes les voies en saison des pluies
   troncons_fermes: []
 
 quartiers_ajoutes: []
@@ -108,6 +115,65 @@ simulation:
   volume_depotoir_m3: 5
   resorption_informelle_jour: 0.01
   stock_sauvage_initial_m3: 40000
+  menages:
+    ecart_socio_economique: 0.25      # production × (1 ± 0,25) selon le quartier
+    periodes_festives:                # exemple : fête de fin de mois (à remplacer par le calendrier réel)
+      - {debut: 28, fin: 30, nom: "Fête (exemple)"}
+    facteur_festif: 1.3
+    poids_regularite: 0.5
+    incitation_communautaire: 0.3
+    retard_tolere_jours: 3
+    part_sauvage_en_retard: 0.3
+    apport_volontaire_max: 0.4
+    distance_apport_km: 0.4
+    effet_surveillance: 0.3
+  precollecte:
+    vehicules:
+      - {type: charrette, part: 0.5, capacite_m3: 0.8, rotations_jour: 3}
+      - {type: tricycle, part: 0.4, capacite_m3: 1.2, rotations_jour: 3}
+      - {type: camionnette, part: 0.1, capacite_m3: 3.0, rotations_jour: 2}
+    detour_max_points: 2
+    perte_detour: 0.15
+    deversement_saturation: 0.3
+  points:
+    seuil_alerte: 0.8
+    taux_hors_service_jour: 0.002
+  signalements:
+    probabilite_jour: 0.1
+    parts_sources: {citoyen: 0.7, agent: 0.25, capteur: 0.05}
+    fiabilite_sources: {citoyen: 0.6, agent: 0.95, capteur: 0.85}
+    taux_fausses_alertes: 0.15
+    taux_pieges: 0.03
+    taux_doublons: 0.25
+    detection_doublons: 0.9
+    rejet_coordonnees: 0.3
+    rayon_sensible_m: 150
+    part_sensible_sans_osm: 0.2
+  brigade:
+    part_verification: 0.1
+    verifications_agent_jour: 4
+    erreur_estimation_volume: 0.2
+    seuil_camion_m3: 8
+    cout_verification_fcfa: 2500
+    cout_m3_nettoye_fcfa: 1500
+    delai_critique_jours: 7
+    proliferation_jour: 0.03
+  mairie:
+    maintenance_preventive_jours: 30
+    duree_panne_jours: [1, 4]
+    cout_reparation_fcfa: 250000
+    cout_traitement_t_fcfa: 2000
+    voyages_max_jour: 3
+    distance_voyage_km: 18
+    seuil_alerte_budget: 0.95
+    delai_implantation_point_jours: 7
+    frequence_dynamique: true
+    seuil_reoptimisation_satures: 10
+  pluies:
+    baisse_capacite_camions: 0.25
+    part_points_inaccessibles: 0.15
+    ruissellement_jour: 0.01
+  evenements: []                      # ex. : - {type: panne, jour: 10, camions: 5, duree_jours: 7}
 
 ia:
   active: true

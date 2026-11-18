@@ -42,8 +42,14 @@ npm install
 npm run dev                                # http://localhost:5173
 ```
 
-Charger les données synthétiques : bouton **Importer un GeoJSON** du tableau de bord, puis
-`data/synthetic/signalements_synthetiques.geojson`.
+Depuis **Carte des dépôts**, un compte autorisé peut charger le fichier
+`data/synthetic/signalements_synthetiques.geojson` avec **Importer des signalements**.
+Choisissez un arrondissement ou le filtre **À vérifier**. La carte et la liste montrent les mêmes dossiers.
+Un cercle numéroté ouvre le groupe. Un dépôt ouvre sa fiche, d’où la brigade peut accéder à la vérification.
+
+Dans **Tournées de collecte**, choisissez un jour et un camion pour voir ses arrêts.
+Dans **Tester une panne**, simulez l’indisponibilité du camion proposé. Le plan se recalcule et
+**Comparer avec la référence** affiche les écarts de coût, de charge et de desserte.
 
 | Service | URL |
 |---|---|
@@ -74,10 +80,10 @@ Les tests vérifient notamment :
 | `python -m app.params.docs` | Régénère `params/SCHEMA.md` |
 | `python -m app.ingest.export_schema` | Régénère `docs/contrat/*.schema.json` |
 | `python -m app.synth` | Régénère les données synthétiques et les pièges (dates relatives à maintenant) |
-| `python -m app.export` | Génère les [exports de données ouvertes](docs/DONNEES_OUVERTES.md) dans `data/open/` |
+| `python -m app.export` | Génère et valide le [jeu de données ouvert](docs/DONNEES_OUVERTES.md) complet dans `data/open/` (avec `datapackage.json`) |
 | `python -m app.ai.prediction` | Évalue la [prédiction à 30 jours](docs/IA_PREDICTION.md) et conserve le repli par densité si les observations sont insuffisantes |
 | `pip install -e ".[geo]"` puis `python ../data/prepare/fetch_osm.py` | Instantané OSM : routes, limites, lieux |
-| `python ../data/prepare/fetch_open_buildings.py` | Bâtiments Open Buildings (URL à vérifier, voir le script) |
+| `python ../data/prepare/fetch_open_buildings.py` | Bâtiments Google Open Buildings v3 (tuile `0e3`, ≈ 366 Mo, reprenable) → `data/snapshots/open_buildings_*` ; la demande est alors répartie selon le bâti |
 
 ## Paramètres et scénarios
 
@@ -101,5 +107,6 @@ deploy/        nginx + image web
 
 - Code : [MIT](LICENSE).
 - Données OpenStreetMap : © contributeurs OpenStreetMap, ODbL.
-- Open Buildings : licence à vérifier et à reporter dans `data/snapshots/README.md`.
+- Google Open Buildings v3 : CC BY 4.0 ou ODbL 1.0, au choix (voir `data/snapshots/README.md`).
+- Jeu ouvert complet (points, tournées, demande, zones, signalements) : `python -m app.export`, détail dans [docs/DONNEES_OUVERTES.md](docs/DONNEES_OUVERTES.md).
 - Les exports de signalements vérifiés et synthétiques sont **séparés**.

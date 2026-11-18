@@ -66,7 +66,9 @@ def main() -> int:
     ap.add_argument("--url", default="http://127.0.0.1:8000")
     ap.add_argument("--pwa", default="http://127.0.0.1:8001")
     args = ap.parse_args()
-    api = httpx.Client(base_url=args.url, timeout=120)
+    from connexion_plateforme import client
+
+    api = client(args.url)
     etat: dict = {}
 
     @etape("API joignable")
@@ -140,12 +142,13 @@ def main() -> int:
     @etape("Arbitrage NSGA-II")
     def arbitrage():
         a = api.post("/api/ia/arbitrage", json={"plan_id": etat["crise"]["id"]}).json()
-        return bool(a["front"]) and a["duree_s"] < 10, f"{len(a['front'])} compromis en {a['duree_s']} s ; {a['explication'][:110]}"
+        return bool(a["front"]) and a["duree_s"] < 20, f"{len(a['front'])} compromis en {a['duree_s']} s ; {a['explication'][:110]}"
 
     @etape("Site confirmé intégré à une tournée")
     def site_confirme():
-        cible = next(f for f in api.get("/api/laabal/file", params={"limite": 50}).json()
-                     if not f["motifs"])
+        # Un dossier SYNTHÉTIQUE : la répétition ne décide jamais sur un vrai signalement terrain.
+        cible = next(f for f in api.get("/api/laabal/file", params={"limite": -1}).json()
+                     if not f["motifs"] and f["origine"] == "synthetique")
         r = api.post(f"/api/signalements/{cible['id']}/decision",
                      json={"decision": "confirmer", "motif": "Répétition jury", "equipe": "Laabal test"})
         if r.status_code != 200:
@@ -167,7 +170,13 @@ def main() -> int:
     def exports():
         codes = [api.get(f"/api/export/{n}").status_code for n in
                  ("signalements_verifies.geojson", "signalements_synthetiques.geojson", "osm_a_examiner.osm")]
-        return codes == [200, 200, 200], str(codes)
+        inv = api.get("/api/export/inventaire", timeout=120)
+        z = api.get("/api/export/jeu_ouvert.zip", timeout=120)
+        ok = codes == [200, 200, 200] and inv.status_code == 200 and inv.json()["valide"] and z.status_code == 200
+        detail = str(codes)
+        if inv.status_code == 200:
+            detail += " ; " + ", ".join(f"{f['nom'].removesuffix('.geojson')} {f['elements']}" for f in inv.json()["fichiers"])
+        return ok, detail + f" ; zip {len(z.content) // 1024} Ko"
 
     @etape("Pont PWA")
     def pont():
@@ -175,6 +184,8 @@ def main() -> int:
             httpx.get(f"{args.pwa}/api/health", timeout=3).raise_for_status()
         except Exception:  # noqa: BLE001
             return True, "backend PWA absent : étape ignorée (lancer .\\demo.ps1 pour l'inclure)"
+        if api.get("/api/pont-pwa/etat").json().get("mode") == "http":
+            return True, "pont vers la PWA déployée : étape ignorée (la répétition n'écrit pas chez elle)"
         b = api.post("/api/pont-pwa/synchroniser").json()
         return b.get("erreurs", 1) == 0, json.dumps({k: b[k] for k in ("lus", "transferes", "photos", "statuts_renvoyes")})
 

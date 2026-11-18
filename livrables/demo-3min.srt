@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:11,720
+Ouagadougou produit chaque jour plus de mille cinq cents tonnes de déchets. Une partie finit en dépôts sauvages, au bord des caniveaux. Voici un outil libre, du signalement jusqu'à la collecte.
+
+2
+00:00:13,000 --> 00:00:30,099
+Sur le terrain, l'agent signale un dépôt, même sans réseau. La photo est floutée sur le téléphone : visages et plaques sont masqués avant tout enregistrement, et les métadonnées sont supprimées. Le signalement attend dans le téléphone, puis part tout seul au retour du réseau, sans doublon.
+
+3
+00:00:43,000 --> 00:00:56,082
+Côté mairie, la carte rassemble les signalements. Chaque donnée affiche son origine : terrain, estimée ou synthétique. Ici, les signalements de démonstration sont fictifs, et c'est indiqué partout.
+
+4
+00:01:01,000 --> 00:01:14,389
+Les contrôles automatiques écartent les pièges : position hors de la commune, date dans le futur, doublon, vitesse impossible. Mais rien n'entre dans le plan sans une décision humaine de la brigade Laabal, motif à l'appui.
+
+5
+00:01:21,000 --> 00:01:36,133
+Le moteur estime la demande à partir des bâtiments réels de Google Open Buildings, place les points de regroupement, puis calcule les tournées des camions sur le vrai réseau routier, jusqu'au centre de traitement de Polesgo. Chaque plan affiche ses contrôles de cohérence.
+
+6
+00:01:47,000 --> 00:02:07,137
+Place à l'épreuve. Cinq bennes tombent en panne, la saison des pluies arrive, un nouveau quartier apparaît. Le plan se recalcule en quelques secondes. Aucun camion en panne n'est affecté, aucune route fermée n'est empruntée. Quand les moyens manquent, le plan ne casse pas : il dit ce qu'il ne peut pas servir, et pourquoi.
+
+7
+00:02:25,000 --> 00:02:34,487
+La simulation multi-acteurs fait vivre ménages, pré-collecteurs, brigade Laabal et mairie pendant quatre-vingt-dix jours, pour comparer les scénarios à pannes identiques.
+
+8
+00:02:45,000 --> 00:02:56,722
+Tout est ouvert : le code, les paramètres documentés et un jeu de données GeoJSON, publiable sous licence ODbL. Une autre commune peut le réutiliser sans changer une ligne de code.

@@ -114,6 +114,10 @@ def test_cycle_photo(client):
                       ).status_code == 415
     assert client.put(f"/api/signalements/{id_}/photo", content=octets, headers=h).status_code == 204
     assert client.put(f"/api/signalements/{id_}/photo", content=octets, headers=h).status_code == 204  # idempotent
+    photo = client.get(f"/api/signalements/{id_}/photo")
+    assert photo.status_code == 200 and photo.headers["content-type"] == "image/jpeg"
+    assert photo.content == octets
+    assert client.get("/api/signalements/inconnu/photo").status_code == 404
     assert client.get(f"/api/signalements/{id_}").json()["photo_attendue"] is False
 
 

@@ -62,6 +62,8 @@ def params(**extra):
         "points_regroupement": {"nb_max": 8},
         "flotte": flotte(),
         "optimisation": {"duree_max_s": 3},
+        # Réseau synthétique en grille : la demande ne doit pas dépendre de l'instantané Open Buildings réel.
+        "demande": {"open_buildings": False},
         "zone": {"bbox": [LON0 - 0.01, LAT0 - 0.01, LON0 + N * PAS + 0.01, LAT0 + N * PAS + 0.01]},
     }
     for cle, val in extra.items():
@@ -97,6 +99,20 @@ def test_plan_de_reference(reseau):
         assert len(t["geometrie"]) > 1 and t["km"] > 0
     assert plan["demande"]["origine"] == "estimee"
     assert all(p["origine"] == "estimee" for p in plan["points"])
+
+
+def test_point_ajoute_par_l_operateur_toujours_ouvert(reseau):
+    """Un point ajouté sur la carte (paramètre `existants`) est imposé, même là où le solveur n'en mettrait pas,
+    il reçoit des tournées et ne fait pas sauter le plafond des autres points."""
+    lon, lat = LON0 + 10 * PAS, LAT0 + 10 * PAS  # coin nord-est, loin du dépôt
+    p = params(points_regroupement={"nb_max": 3, "existants": [{"nom": "Ajouté-1", "lon": lon, "lat": lat}]},
+               optimisation={"duree_max_s": 0})  # repli glouton
+    plan = _plan(reseau, p)
+    ajoute = [pt for pt in plan["points"] if pt["id"] == "Ajouté-1"]
+    assert ajoute and ajoute[0]["existant"]
+    assert abs(ajoute[0]["lon"] - lon) < PAS and abs(ajoute[0]["lat"] - lat) < PAS
+    p_sat = params(points_regroupement={"nb_max": 3, "existants": [{"nom": "Ajouté-1", "lon": lon, "lat": lat}]})
+    assert any(pt["id"] == "Ajouté-1" for pt in _plan(reseau, p_sat)["points"]), "imposé aussi avec CP-SAT"
 
 
 def test_camions_en_panne_jamais_affectes(reseau):

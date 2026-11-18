@@ -138,6 +138,6 @@ export function PlanArrondissement({ plan, zone, nom }: Props) {
         n.id ? 'point ' + n.id : ''].filter(Boolean).join(' · ')}</small></div></li>)}</ul>
       : <p className="note">Tous les besoins estimés de l’arrondissement sont servis par ce plan.</p>}
     <p className="note">Heures indicatives, prise de service supposée à 6 h 00. Demande estimée
-      ({plan.demande.methode === 'proxy_voirie' ? 'voirie résidentielle OSM' : 'bâti'}) calée sur une population provisoire.</p>
+      ({plan.demande.methode === 'proxy_voirie' ? 'voirie résidentielle OSM' : 'bâti Google Open Buildings'}) calée sur une population provisoire.</p>
   </section>
 }

@@ -90,6 +90,7 @@ class Reseau:
         t = self.longueur_m / np.maximum(v_ms, 0.1)
         r = params.reseau
         if r.saison == Saison.PLUIES:
+            t = t / (1 - r.baisse_vitesse_pluies)  # toutes les voies ralentissent
             t = np.where(non_rev, np.inf if r.fermer_non_revetu_pluies else t * r.penalite_non_revetu_pluies, t)
         if r.troncons_fermes:
             t = np.where(np.isin(self.way_id, np.asarray(r.troncons_fermes, dtype=np.int64)), np.inf, t)
@@ -98,7 +99,7 @@ class Reseau:
     def cle_couts(self, params: Parametres) -> str:
         r = params.reseau
         brut = f"{self.source}|{params.flotte.vitesse_moyenne_kmh}|{r.saison}|{r.penalite_non_revetu_pluies}|" \
-               f"{r.fermer_non_revetu_pluies}|{sorted(r.troncons_fermes)}"
+               f"{r.fermer_non_revetu_pluies}|{r.baisse_vitesse_pluies}|{sorted(r.troncons_fermes)}"
         return hashlib.sha1(brut.encode()).hexdigest()[:16]
 
     def matrice_creuse(self, params: Parametres) -> csr_matrix:

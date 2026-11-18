@@ -8,9 +8,26 @@
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Laabal – Signaler</title>
+    <style>
+      /* Écran de chargement affiché avant le démarrage de l'app (réseau lent, téléphone lent). */
+      .boot { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        background: #0b6e4f; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-align: center; padding: 24px; }
+      .boot img { width: 96px; height: 96px; border-radius: 20px; }
+      .boot .s { width: 34px; height: 34px; border-radius: 50%; border: 4px solid rgba(255,255,255,.3); border-top-color: #ffc400; animation: r .9s linear infinite; }
+      .boot p { margin: 0; font-size: 18px; font-weight: 700; }
+      .boot small { opacity: .85; font-size: 14px; }
+      @keyframes r { to { transform: rotate(360deg); } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status">
+        <img src="/icons/icon-192.png" alt="" />
+        <p>Laabal – Signaler</p>
+        <div class="s" aria-hidden="true"></div>
+        <small>Chargement de l'application…</small>
+      </div>
+    </div>
     <noscript>Cette application nécessite JavaScript.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -61,7 +61,7 @@ def evaluer(params: Parametres, plan: dict, leviers: Leviers, jours: int, poids:
         collecte += m.jour.collecte_t  # tonnage enlevé par les camions (plan + location)
         cout += m.jour.cout_fcfa
         risque += sum(v * poids.get(z, 1.0) for z, v in m.sauvage.items())
-    return {"collecte_t": collecte, "risque": risque / jours, "cout_fcfa": cout}
+    return {"collecte_t": float(collecte), "risque": float(risque / jours), "cout_fcfa": float(cout)}
 
 
 def arbitrer(params: Parametres, plan: dict, zones: dict, jours: int = 20, population: int = 12,

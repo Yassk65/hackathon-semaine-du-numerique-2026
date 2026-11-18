@@ -1,0 +1,64 @@
+{
+  "titre": "Assainissement de Ouaga — démonstration (3 min)",
+  "voix": "Microsoft Hortense Desktop",
+  "debit": 1,
+  "duree_max_s": 180,
+  "segments": [
+    {
+      "id": "01_intro",
+      "ecran": "carton",
+      "duree_s": 13,
+      "texte": "Ouagadougou produit chaque jour plus de mille cinq cents tonnes de déchets. Une partie finit en dépôts sauvages, au bord des caniveaux. Voici un outil libre, du signalement jusqu'à la collecte.",
+      "legende": "Du signalement à la collecte : un outil libre pour Ouagadougou"
+    },
+    {
+      "id": "02_pwa",
+      "ecran": "pwa",
+      "duree_s": 30,
+      "texte": "Sur le terrain, l'agent signale un dépôt, même sans réseau. La photo est floutée sur le téléphone : visages et plaques sont masqués avant tout enregistrement, et les métadonnées sont supprimées. Le signalement attend dans le téléphone, puis part tout seul au retour du réseau, sans doublon.",
+      "legende": "Hors connexion · floutage sur le téléphone · envoi sans doublon"
+    },
+    {
+      "id": "03_carte",
+      "ecran": "carte",
+      "duree_s": 18,
+      "texte": "Côté mairie, la carte rassemble les signalements. Chaque donnée affiche son origine : terrain, estimée ou synthétique. Ici, les signalements de démonstration sont fictifs, et c'est indiqué partout.",
+      "legende": "Carte des dépôts · origine de chaque donnée affichée"
+    },
+    {
+      "id": "04_laabal",
+      "ecran": "file-laabal",
+      "duree_s": 20,
+      "texte": "Les contrôles automatiques écartent les pièges : position hors de la commune, date dans le futur, doublon, vitesse impossible. Mais rien n'entre dans le plan sans une décision humaine de la brigade Laabal, motif à l'appui.",
+      "legende": "Pièges rejetés avec leur motif · décision humaine obligatoire"
+    },
+    {
+      "id": "05_plan",
+      "ecran": "tournees",
+      "duree_s": 26,
+      "texte": "Le moteur estime la demande à partir des bâtiments réels de Google Open Buildings, place les points de regroupement, puis calcule les tournées des camions sur le vrai réseau routier, jusqu'au centre de traitement de Polesgo. Chaque plan affiche ses contrôles de cohérence.",
+      "legende": "Demande : bâti Google Open Buildings · tournées OR-Tools sur le réseau OSM"
+    },
+    {
+      "id": "06_epreuve",
+      "ecran": "impact",
+      "duree_s": 38,
+      "texte": "Place à l'épreuve. Cinq bennes tombent en panne, la saison des pluies arrive, un nouveau quartier apparaît. Le plan se recalcule en quelques secondes. Aucun camion en panne n'est affecté, aucune route fermée n'est empruntée. Quand les moyens manquent, le plan ne casse pas : il dit ce qu'il ne peut pas servir, et pourquoi.",
+      "legende": "Panne · pluies · nouveau quartier → recalcul cohérent et expliqué"
+    },
+    {
+      "id": "07_simulation",
+      "ecran": "simulation",
+      "duree_s": 20,
+      "texte": "La simulation multi-acteurs fait vivre ménages, pré-collecteurs, brigade Laabal et mairie pendant quatre-vingt-dix jours, pour comparer les scénarios à pannes identiques.",
+      "legende": "Simulation 90 jours · ménages, pré-collecteurs, Laabal, mairie"
+    },
+    {
+      "id": "08_fin",
+      "ecran": "opendata",
+      "duree_s": 15,
+      "texte": "Tout est ouvert : le code, les paramètres documentés et un jeu de données GeoJSON, publiable sous licence ODbL. Une autre commune peut le réutiliser sans changer une ligne de code.",
+      "legende": "Code libre · jeu GeoJSON ouvert (ODbL) · réutilisable"
+    }
+  ]
+}

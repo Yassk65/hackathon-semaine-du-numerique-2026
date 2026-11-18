@@ -1,0 +1,13 @@
+﻿RÉUSSI    0.0 s  API joignable — {"ok":true,"version":"0.1.0"}
+RÉUSSI    0.4 s  Signalements piégés — 40/40 conformes
+RÉUSSI    0.0 s  Import GeoJSON cassé — Fichier illisible : Unterminated string starting at: line 1 column 53 (char 52)
+RÉUSSI   23.5 s  Plan de référence — 22.33 s, 613.1 t/j, contrôles verts
+RÉUSSI   19.4 s  Événements en direct — 18.41 s ; voie 156207915 (primary, revêtue) fermée ; quartier : 29999 hab. desservis ; contrôles verts
+RÉUSSI    0.6 s  Diagnostic de crise — 231 t/jour ne peuvent pas être enlevées (53 points touchés) ; 1 point(s) de regroupement ne sont plus accessibles aux camions (voies fermées ou imprat
+RÉUSSI    9.3 s  Arbitrage NSGA-II — 12 compromis en 8.9 s ; Compromis recommandé : louer 10 camion(s), envoyer 21 % de la brigade Laabal sur les points saturés. Effet est
+RÉUSSI   16.8 s  Site confirmé intégré à une tournée — dossier 8f030064 confirmé ; 3 dépotoir(s) dans les tournées ; 16.23 s
+RÉUSSI    2.6 s  Simulation 90 jours — 2.47 s ; collecte 37%, dépôts sauvages -30%
+RÉUSSI    1.1 s  Exports de données ouvertes — [200, 200, 200] ; signalements_verifies 0, signalements_synthetiques 484, points_regroupement 150, tournees 53, besoins_non_servis 16, demande_mailles 5553, arrondissements 12 ; zip 340 Ko
+RÉUSSI    0.7 s  Pont PWA — pont vers la PWA déployée : étape ignorée (la répétition n'écrit pas chez elle)
+
+11/11 étapes réussies en 74 s — prêt pour le jury.
