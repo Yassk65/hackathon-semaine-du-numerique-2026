@@ -230,12 +230,97 @@ blockquote { border-left: 3px solid #10b981; margin: 3mm 0; padding: 1mm 4mm; ba
 </ul>
 <p><img alt="File de vérification Laabal, filtre « suspects »" src="figures/file-laabal.png" /></p>
 <h2 id="7-plan-de-gestion">7. Plan de gestion</h2>
+<p><strong>Modélisation en théorie des graphes.</strong> Le réseau routier OSM est un graphe G = (V, E) d'environ 84 000 sommets (carrefours). Deux pondérations : le graphe des <strong>charrettes</strong> (non orienté, poids = longueur en m) et celui des <strong>camions</strong> (orienté pour les sens uniques, poids = temps de parcours selon la saison, les arêtes barrées étant retirées). Par défaut (<code>optimisation.algorithme: graphes</code>), le plan n'utilise que des algorithmes de graphes explicites (<code>backend/app/plan/graphes.py</code>) :</p>
+<table>
+<thead>
+<tr>
+<th>Étape</th>
+<th>Algorithme</th>
+<th>Rôle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Distances</td>
+<td><strong>Dijkstra</strong> multi-sources à rayon borné (portée des charrettes) ; Dijkstra entre arrêts des camions</td>
+<td>distance réseau maille → point ; matrice des temps des tournées</td>
+</tr>
+<tr>
+<td>Connexité</td>
+<td><strong>Composantes fortement connexes</strong></td>
+<td>sommets isolés par les routes barrées ou les pluies</td>
+</tr>
+<tr>
+<td>Points de regroupement</td>
+<td><strong>p-médiane capacitée</strong> : glouton d'ajout puis <strong>substitution de sommets de Teitz &amp; Bart</strong> (2 passes)</td>
+<td>minimiser la distance réseau pondérée par le volume, sous capacité, points imposés et stabilité</td>
+</tr>
+<tr>
+<td>Voyages des camions</td>
+<td><strong>Économies de Clarke &amp; Wright</strong> autour du CTVD, voyages lourds réservés aux grands camions</td>
+<td>regrouper les arrêts en voyages pleins</td>
+</tr>
+<tr>
+<td>Amélioration</td>
+<td><strong>2-opt</strong>, <strong>Or-opt</strong> (intra-voyage) et <strong>relocate</strong> (inter-voyages)</td>
+<td>raccourcir chaque voyage, supprimer des allers-retours au CTVD</td>
+</tr>
+<tr>
+<td>Affectation</td>
+<td><strong>First-fit decreasing</strong> (bin packing sur 8 h)</td>
+<td>répartir les voyages entre camions disponibles</td>
+</tr>
+</tbody>
+</table>
+<p>Les recherches locales s'arrêtent après un nombre <strong>fixe</strong> de passes : même entrée ⇒ même plan. OR-Tools (CP-SAT et Routing) reste disponible pour comparaison (<code>optimisation.algorithme: ortools</code>, bouton « Comparer les deux algorithmes » du tableau de bord). Sur la base de démonstration, même scénario de référence :</p>
+<table>
+<thead>
+<tr>
+<th>Indicateur</th>
+<th style="text-align: right;">Théorie des graphes</th>
+<th style="text-align: right;">OR-Tools</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Collecte planifiée (t/j)</td>
+<td style="text-align: right;"><strong>620,8</strong></td>
+<td style="text-align: right;">618,5</td>
+</tr>
+<tr>
+<td>Couverture de la pré-collecte</td>
+<td style="text-align: right;"><strong>94,8 %</strong></td>
+<td style="text-align: right;">94,5 %</td>
+</tr>
+<tr>
+<td>Kilomètres par jour</td>
+<td style="text-align: right;"><strong>2 592</strong></td>
+<td style="text-align: right;">2 690</td>
+</tr>
+<tr>
+<td>Coût par tonne (FCFA)</td>
+<td style="text-align: right;"><strong>5 871</strong></td>
+<td style="text-align: right;">6 268</td>
+</tr>
+<tr>
+<td>Camions utilisés</td>
+<td style="text-align: right;"><strong>26</strong></td>
+<td style="text-align: right;">27</td>
+</tr>
+<tr>
+<td>Temps de calcul</td>
+<td style="text-align: right;">22,6 s</td>
+<td style="text-align: right;">20,3 s</td>
+</tr>
+</tbody>
+</table>
+<p>Étapes du calcul :</p>
 <ol>
 <li><strong>Demande</strong> par maille de 300 m (section 4), avec la part pré-collectée selon le taux d'abonnement (40 % par hypothèse).</li>
 <li><strong>Candidats</strong> : emplacements accessibles aux camions sur le graphe routier, espacés de 400 m ; candidats supplémentaires par <strong>clustering</strong> (HDBSCAN puis K-moyennes contraintes) dans un quartier ajouté.</li>
-<li><strong>Placement</strong> des points de regroupement : couverture et p-médiane sous contraintes de capacité (30 m³) et de portée des charrettes (1,5 km), par arrondissement, OR-Tools CP-SAT à durée limitée avec <strong>repli glouton + amélioration locale</strong>.</li>
+<li><strong>Placement</strong> des points de regroupement : p-médiane sous contraintes de capacité (30 m³) et de portée des charrettes (1,5 km <strong>sur le réseau</strong>), par arrondissement — Teitz &amp; Bart sur les distances Dijkstra (ou CP-SAT en mode OR-Tools), amorcé par un glouton qui sert aussi de repli.</li>
 <li><strong>Calendrier</strong> de vidage (tous les 2 jours) équilibré entre les jours du cycle.</li>
-<li><strong>Tournées</strong> : problème de tournées avec capacités et voyages multiples vers le CTVD, OR-Tools Routing à durée limitée et démarrage à chaud, repli plus proche voisin + 2-opt. Les routes barrées sur la carte sont retirées du graphe ; en saison des pluies, <strong>toutes les voies ralentissent</strong> (−20 % par défaut, réglable) et les voies non revêtues sont en plus pénalisées (×3, réglable) ou déclarées impraticables.
+<li><strong>Tournées</strong> : problème de tournées avec capacités et voyages multiples vers le CTVD — Clarke &amp; Wright + 2-opt + Or-opt + relocate (ou OR-Tools Routing en mode comparaison) ; le meilleur des deux entre ce résultat et le repli « plus proche voisin + vidage quand plein » est retenu. Les routes barrées sur la carte sont retirées du graphe ; en saison des pluies, <strong>toutes les voies ralentissent</strong> (−20 % par défaut, réglable) et les voies non revêtues sont en plus pénalisées (×3, réglable) ou déclarées impraticables.
    - <strong>Points ajoutés par l'opérateur</strong> : un point de regroupement placé à la main sur la carte est <strong>imposé</strong> au placement (CP-SAT et repli glouton) ; la demande et les tournées se réorganisent autour de lui.</li>
 <li><strong>Stabilité</strong> : pénalité de changement par rapport au plan précédent, différence avant/après affichée (points conservés, ajoutés, retirés).</li>
 <li><strong>Contrôles de cohérence</strong> après chaque calcul : capacités des points et des camions, aucun camion en panne affecté, aucun tronçon fermé emprunté (vérifié a posteriori sur les arcs parcourus), durée de travail, budget mensuel, temps de calcul &lt; 30 s, et <strong>besoins non servis listés avec leur raison</strong> (le plan reste exécutable quand les moyens manquent).</li>
