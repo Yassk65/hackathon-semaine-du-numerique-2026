@@ -1,0 +1,2 @@
+meta: { nom: "Hausse des abonnements (prix réduit)" }
+abonnement: { taux_initial: 0.55, prix_mensuel_fcfa: 1000 }

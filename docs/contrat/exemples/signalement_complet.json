@@ -1,0 +1,23 @@
+{
+  "type": "Feature",
+  "geometry": { "type": "Point", "coordinates": [-1.5197, 12.3714] },
+  "properties": {
+    "schema_version": 1,
+    "id": "3f1c2a9e-8b7d-4e21-9c55-1a2b3c4d5e6f",
+    "cree_le": "2026-11-18T09:30:00Z",
+    "appareil": "a7d2e0c4-1f3b-4c8a-b9e6-0d1c2b3a4f5e",
+    "equipe": "Equipe 3",
+    "type_depot": "menager",
+    "volume": "brouette",
+    "precision_m": 8.5,
+    "commentaire": "Au bord du caniveau, derrière le marché",
+    "origine": "terrain",
+    "photo": {
+      "sha256": "9b74c9897bac770ffc029102a200c5de0f1b5e8a3c7d2e4f6a8b0c1d2e3f4a5b",
+      "largeur": 1600,
+      "hauteur": 1200,
+      "octets": 412345,
+      "floutage": { "detection_ok": true, "visages": 2, "plaques": 1, "zones_manuelles": 0 }
+    }
+  }
+}

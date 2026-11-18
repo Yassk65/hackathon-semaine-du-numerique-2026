@@ -1,0 +1,105 @@
+# Paramètres de référence — Assainissement de Ouaga
+#
+# SOURCE DE VÉRITÉ UNIQUE. Toutes les valeurs ci-dessous sont PROVISOIRES
+# (« à confirmer avec la mairie ») sauf si leur chemin figure dans meta.confirmes.
+# Unités, sources et plages valides : voir params/SCHEMA.md (généré).
+# Un scénario (params/scenarios/*.yaml) ne contient que les valeurs qui changent.
+
+meta:
+  nom: "Référence Ouagadougou (hypothèses de départ)"
+  version: 1
+  graine: 42
+  confirmes: []            # ex. ["flotte.types", "budget.mensuel_fcfa"]
+
+zone:
+  ville: Ouagadougou
+  bbox: [-1.640, 12.250, -1.400, 12.480]   # emprise approximative — remplacée par les limites OSM
+  crs_metrique: "EPSG:32630"               # UTM zone 30N
+  arrondissement_defaut: Baskuy
+
+population:
+  total: 2700000           # ordre de grandeur, pas un recensement
+  taille_menage: 5.0
+
+dechets:
+  production_kg_hab_jour: 0.6
+  densite_kg_m3: 400
+  facteur_saison_pluies: 1.15
+
+abonnement:
+  taux_initial: 0.40
+  prix_mensuel_fcfa: 1500
+  sensibilite_prix: 0.15
+  sensibilite_distance: 0.30
+  propension_depot_sauvage: 0.60
+
+precollecte:
+  nb_precollecteurs: 1200
+  capacite_m3: 1.0
+  rotations_jour: 3
+  distance_max_km: 1.5
+  seuil_rentabilite_abonnes: 80
+
+points_regroupement:
+  nb_max: 150
+  capacite_m3: 30
+  cout_installation_fcfa: 2000000
+  existants: []            # à remplir avec la mairie : {nom, lon, lat, note}
+
+flotte:
+  types:
+    - { type: benne_tasseuse, nombre: 20, en_panne: 0, capacite_t: 8,  cout_km_fcfa: 900, cout_jour_fcfa: 60000 }
+    - { type: ampliroll,      nombre: 10, en_panne: 0, capacite_t: 10, cout_km_fcfa: 800, cout_jour_fcfa: 50000 }
+  taux_panne_journalier: 0.03
+  heures_service: 8
+  vitesse_moyenne_kmh: 20
+  duree_service_point_min: 15
+  depot:
+    { nom: "Garage municipal (position provisoire)", lon: -1.5200, lat: 12.3700, note: "à confirmer avec la mairie" }
+  decharges:
+    - { nom: "CTVD de Polesgo (position approximative)", lon: -1.4500, lat: 12.4300, note: "coordonnées à vérifier sur le terrain" }
+
+laabal:
+  effectif: 1000
+  capacite_m3_agent_jour: 0.5
+
+budget:
+  mensuel_fcfa: 450000000
+
+frequences:
+  vidage_points_jours: 2
+
+reseau:
+  saison: seche
+  penalite_non_revetu_pluies: 3.0
+  fermer_non_revetu_pluies: false
+  troncons_fermes: []
+
+quartiers_ajoutes: []
+
+signalements:
+  volume_m3: { sac: 0.05, brouette: 0.3, charrette: 1.0, camion: 6.0 }
+  types_autorises: [menager, plastiques, gravats, vegetaux, mixte, autre]
+  precision_gps_max_m: 50
+  tolerance_horloge_min: 10
+  anciennete_max_jours: 60
+  doublon_distance_m: 30
+  doublon_fenetre_jours: 7
+  vitesse_max_kmh: 120
+  max_par_appareil_heure: 20
+
+optimisation:
+  duree_max_s: 20
+  penalite_changement: 500
+  paralleliser: true
+
+simulation:
+  duree_jours: 90
+  repetitions: 5
+
+ia:
+  active: true
+  prediction_depots: true
+  candidats_clustering: true
+  bandit_tournees: false   # activé une fois le bandit entraîné (T5)
+  arbitrage_crise: true

@@ -1,0 +1,6 @@
+# Épreuve jury : un nouveau quartier (polygone fictif pour l'exemple, à dessiner dans le tableau de bord).
+meta: { nom: "Nouveau quartier (exemple)" }
+quartiers_ajoutes:
+  - nom: "Extension nord-est (exemple fictif)"
+    population: 25000
+    polygone: [[-1.455, 12.405], [-1.430, 12.405], [-1.430, 12.425], [-1.455, 12.425]]

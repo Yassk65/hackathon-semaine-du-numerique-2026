@@ -1,0 +1,7 @@
+{
+  "code": "CHAMP_INVALIDE",
+  "message": "Signalement mal formé",
+  "erreurs": [
+    { "champ": "properties.volume", "message": "Input should be 'sac', 'brouette', 'charrette' or 'camion'" }
+  ]
+}

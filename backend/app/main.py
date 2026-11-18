@@ -1,0 +1,236 @@
+"""API FastAPI. Contrat PWA : docs/CONTRAT_PWA_API.md. Documentation interactive : /docs.
+
+    uvicorn app.main:app --reload --port 8000
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app import __version__, db
+from app.ingest import decisions as dec
+from app.ingest.schema import SCHEMA_VERSION, ConfigTerrain, Motif, ReponseErreur
+from app.ingest.service import PHOTO_COTE_MAX_PX, PHOTO_OCTETS_MAX, Ingesteur
+from app.params import docs as pdocs
+from app.params.loader import ErreurParametres, charger, dict_effectif, lister_scenarios
+from app.params.models import Parametres
+
+LOT_MAX = 500
+
+
+def _json(code: int, modele: Any) -> JSONResponse:
+    contenu = modele.model_dump(mode="json") if hasattr(modele, "model_dump") else modele
+    return JSONResponse(status_code=code, content=contenu)
+
+
+def _erreur_json_invalide(message: str) -> JSONResponse:
+    return _json(422, ReponseErreur(code=Motif.CHAMP_INVALIDE, message=message))
+
+
+def create_app(
+    chemin_db: Path | str | None = None,
+    params: Parametres | None = None,
+    maintenant: Callable[[], datetime] | None = None,
+    dossier_photos: Path | None = None,
+) -> FastAPI:
+    params = params or charger()
+    cx: sqlite3.Connection = db.connecter(chemin_db)
+    kw = {"maintenant": maintenant} if maintenant else {}
+    ing = Ingesteur(cx, params, dossier_photos=dossier_photos, **kw)
+
+    app = FastAPI(title="Assainissement de Ouaga — API", version=__version__,
+                  description="Contrat PWA : docs/CONTRAT_PWA_API.md")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "https://localhost:5173", "http://localhost:5174",
+                       "https://localhost:5174"],
+        allow_methods=["*"], allow_headers=["*"],
+    )
+    app.state.cx, app.state.ingesteur, app.state.params = cx, ing, params
+
+    # ------------------------------------------------------------------ santé / config terrain
+
+    @app.get("/api/sante")
+    def sante() -> dict:
+        return {"ok": True, "version": __version__}
+
+    @app.get("/api/terrain/config", response_model=ConfigTerrain)
+    def config_terrain() -> ConfigTerrain:
+        s = params.signalements
+        return ConfigTerrain(
+            schema_version=SCHEMA_VERSION, version_parametres=params.meta.version, bbox=params.zone.bbox,
+            types_autorises=s.types_autorises, volumes=s.volume_m3, precision_gps_max_m=s.precision_gps_max_m,
+            photo_octets_max=PHOTO_OCTETS_MAX, photo_cote_max_px=PHOTO_COTE_MAX_PX,
+        )
+
+    # ------------------------------------------------------------------ signalements (contrat §4)
+
+    @app.post("/api/signalements")
+    async def poster_signalement(request: Request) -> JSONResponse:
+        try:
+            brut = json.loads(await request.body())
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return _erreur_json_invalide("Corps JSON illisible")
+        code, rep = ing.recevoir(brut, canal="pwa")
+        return _json(code, rep)
+
+    @app.post("/api/signalements/lot")
+    async def poster_lot(request: Request) -> JSONResponse:
+        try:
+            brut = json.loads(await request.body())
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return _erreur_json_invalide("Corps JSON illisible")
+        if not isinstance(brut, dict) or brut.get("type") != "FeatureCollection" or not isinstance(
+            brut.get("features"), list
+        ):
+            return _erreur_json_invalide("Attendu une FeatureCollection")
+        if len(brut["features"]) > LOT_MAX:
+            return _erreur_json_invalide(f"Lot limité à {LOT_MAX} éléments")
+        return JSONResponse({"resultats": _traiter_lot(brut["features"], "lot", None)})
+
+    def _traiter_lot(features: list, canal: str, source: str | None) -> list[dict]:
+        out = []
+        for i, f in enumerate(features):
+            code, rep = ing.recevoir(f, canal=canal, source=source, index=i)
+            id_ = getattr(rep, "id", None)
+            if id_ is None and isinstance(f, dict):
+                id_ = (f.get("properties") or {}).get("id") if isinstance(f.get("properties"), dict) else None
+            out.append({"index": i, "id": str(id_) if id_ else None, "http": code,
+                        "resultat": rep.model_dump(mode="json")})
+        return out
+
+    @app.put("/api/signalements/{id_}/photo", status_code=204)
+    async def poster_photo(id_: str, request: Request) -> Response:
+        octets = await request.body()
+        code, message = ing.recevoir_photo(id_, octets, request.headers.get("content-type"))
+        if code == 204:
+            return Response(status_code=204)
+        return JSONResponse(status_code=code, content={"message": message})
+
+    @app.get("/api/signalements/{id_}")
+    def statut_signalement(id_: str) -> JSONResponse:
+        rep = ing.statut(id_)
+        if not rep:
+            raise HTTPException(404, "Signalement inconnu")
+        return _json(200, rep)
+
+    @app.get("/api/signalements")
+    def statuts_appareil(appareil: str = Query(..., description="UUID de l'appareil")) -> list[dict]:
+        return [r.model_dump(mode="json") for r in ing.statuts_appareil(appareil)]
+
+    # ------------------------------------------------------------------ Laabal
+
+    @app.get("/api/laabal/file")
+    def file_laabal(limite: int = 200) -> list[dict]:
+        lignes = cx.execute(
+            """SELECT id, lon, lat, cree_le, type_depot, volume, volume_m3, origine, motifs_json, score_priorite,
+               photo_recue FROM signalements WHERE statut = 'a_verifier'
+               ORDER BY score_priorite DESC, cree_le LIMIT ?""", (limite,)
+        ).fetchall()
+        return [{**dict(r), "motifs": json.loads(r["motifs_json"])} for r in lignes]
+
+    @app.post("/api/signalements/{id_}/decision")
+    def decider(id_: str, decision: dec.Decision) -> dict:
+        try:
+            return dec.decider(cx, id_, decision)
+        except dec.ErreurDecision as e:
+            raise HTTPException(e.http, str(e)) from e
+
+    @app.get("/api/signalements/{id_}/historique")
+    def historique(id_: str) -> list[dict]:
+        return dec.historique(cx, id_)
+
+    # ------------------------------------------------------------------ tableau de bord
+
+    @app.get("/api/carte/signalements")
+    def carte_signalements(statut: list[str] | None = Query(None)) -> dict:
+        sql = "SELECT * FROM signalements"
+        args: list[Any] = []
+        if statut:
+            sql += f" WHERE statut IN ({','.join('?' * len(statut))})"
+            args = statut
+        features = []
+        for r in cx.execute(sql, args):
+            features.append({
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
+                "properties": {
+                    "id": r["id"], "statut": r["statut"], "origine": r["origine"], "type_depot": r["type_depot"],
+                    "volume": r["volume"], "volume_m3": r["volume_m3"], "cree_le": r["cree_le"],
+                    "motifs": json.loads(r["motifs_json"]), "score_priorite": r["score_priorite"],
+                    "fusionne_dans": r["fusionne_dans"], "photo": bool(r["photo_recue"]),
+                },
+            })
+        return {"type": "FeatureCollection", "features": features}
+
+    @app.post("/api/import")
+    async def importer(request: Request, source: str = Query("import.geojson")) -> dict:
+        """Import GeoJSON (même circuit que la PWA). Ne plante jamais : renvoie un rapport."""
+        try:
+            brut = json.loads(await request.body())
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            ing._journal(ing.maintenant(), "import_geojson", source, None, Motif.CHAMP_INVALIDE,
+                         f"Fichier illisible : {e}", None)
+            return {"source": source, "lisible": False, "message": f"Fichier illisible : {e}", "resultats": []}
+        if isinstance(brut, dict) and brut.get("type") == "FeatureCollection" and isinstance(brut.get("features"), list):
+            features = brut["features"]
+        elif isinstance(brut, dict) and brut.get("type") == "Feature":
+            features = [brut]
+        else:
+            return {"source": source, "lisible": False, "message": "Attendu une Feature ou FeatureCollection",
+                    "resultats": []}
+        resultats = _traiter_lot(features, "import_geojson", source)
+        bilan: dict[str, int] = {}
+        for r in resultats:
+            cle = r["resultat"].get("statut") or r["resultat"].get("code")
+            bilan[cle] = bilan.get(cle, 0) + 1
+        return {"source": source, "lisible": True, "total": len(features), "bilan": bilan, "resultats": resultats}
+
+    @app.get("/api/rejets-techniques")
+    def rejets_techniques(limite: int = 100) -> list[dict]:
+        return [dict(r) for r in cx.execute("SELECT * FROM rejets_techniques ORDER BY id DESC LIMIT ?", (limite,))]
+
+    # ------------------------------------------------------------------ paramètres / zone
+
+    @app.get("/api/scenarios")
+    def scenarios() -> list[str]:
+        return lister_scenarios()
+
+    @app.get("/api/parametres")
+    def parametres(scenario: str | None = None) -> dict:
+        try:
+            return charger(scenario).model_dump(mode="json")
+        except ErreurParametres as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.get("/api/parametres/brut")
+    def parametres_bruts(scenario: str | None = None) -> dict:
+        return dict_effectif(scenario)
+
+    @app.get("/api/parametres/inventaire")
+    def inventaire(scenario: str | None = None) -> list[dict]:
+        return pdocs.inventaire(charger(scenario))
+
+    @app.get("/api/parametres/schema")
+    def schema_parametres() -> dict:
+        return Parametres.model_json_schema()
+
+    @app.get("/api/zone/arrondissements")
+    def arrondissements() -> dict:
+        from app.geo.zone import arrondissements as arr
+
+        return arr(params)
+
+    return app
+
+
+app = create_app()

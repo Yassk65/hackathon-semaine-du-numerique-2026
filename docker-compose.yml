@@ -1,0 +1,18 @@
+# Démarrage complet : docker compose up --build  →  http://localhost:8080
+services:
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    environment:
+      OUAGA_DB: /srv/data/runtime/ouaga.sqlite
+    volumes:
+      - donnees:/srv/data/runtime
+      - ./data/snapshots:/srv/data/snapshots:ro
+      - ./data/zone:/srv/data/zone:ro
+    restart: unless-stopped
+  web:
+    build: { context: ., dockerfile: deploy/web.Dockerfile }
+    ports: ["8080:80"]
+    depends_on: [api]
+    restart: unless-stopped
+volumes:
+  donnees:

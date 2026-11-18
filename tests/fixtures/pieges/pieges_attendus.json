@@ -1,0 +1,229 @@
+[
+ {
+  "index": 0,
+  "nom": "valide_reference",
+  "http": 201,
+  "statut": "a_verifier"
+ },
+ {
+  "index": 1,
+  "nom": "renvoi_identique",
+  "http": 200,
+  "statut": "a_verifier"
+ },
+ {
+  "index": 2,
+  "nom": "conflit_meme_id_contenu_different",
+  "http": 409,
+  "motif": "CONFLIT_ID"
+ },
+ {
+  "index": 3,
+  "nom": "doublon_a_10m",
+  "http": 201,
+  "statut": "a_verifier",
+  "motif": "DOUBLON_PROBABLE"
+ },
+ {
+  "index": 4,
+  "nom": "hors_perimetre_bobo_dioulasso",
+  "http": 201,
+  "statut": "rejete",
+  "motif": "HORS_PERIMETRE"
+ },
+ {
+  "index": 5,
+  "nom": "latitude_longitude_inversees",
+  "http": 201,
+  "statut": "rejete",
+  "motif": "HORS_PERIMETRE"
+ },
+ {
+  "index": 6,
+  "nom": "date_future",
+  "http": 201,
+  "statut": "rejete",
+  "motif": "DATE_FUTURE"
+ },
+ {
+  "index": 7,
+  "nom": "trop_ancien",
+  "http": 201,
+  "statut": "rejete",
+  "motif": "TROP_ANCIEN"
+ },
+ {
+  "index": 8,
+  "nom": "gps_imprecis",
+  "http": 201,
+  "statut": "a_verifier",
+  "motif": "GPS_IMPRECIS"
+ },
+ {
+  "index": 9,
+  "nom": "vitesse_depart",
+  "http": 201,
+  "statut": "a_verifier"
+ },
+ {
+  "index": 10,
+  "nom": "vitesse_impossible",
+  "http": 201,
+  "statut": "a_verifier",
+  "motif": "VITESSE_IMPOSSIBLE"
+ },
+ {
+  "index": 11,
+  "nom": "inondation_00",
+  "http": 201
+ },
+ {
+  "index": 12,
+  "nom": "inondation_01",
+  "http": 201
+ },
+ {
+  "index": 13,
+  "nom": "inondation_02",
+  "http": 201
+ },
+ {
+  "index": 14,
+  "nom": "inondation_03",
+  "http": 201
+ },
+ {
+  "index": 15,
+  "nom": "inondation_04",
+  "http": 201
+ },
+ {
+  "index": 16,
+  "nom": "inondation_05",
+  "http": 201
+ },
+ {
+  "index": 17,
+  "nom": "inondation_06",
+  "http": 201
+ },
+ {
+  "index": 18,
+  "nom": "inondation_07",
+  "http": 201
+ },
+ {
+  "index": 19,
+  "nom": "inondation_08",
+  "http": 201
+ },
+ {
+  "index": 20,
+  "nom": "inondation_09",
+  "http": 201
+ },
+ {
+  "index": 21,
+  "nom": "inondation_10",
+  "http": 201
+ },
+ {
+  "index": 22,
+  "nom": "inondation_11",
+  "http": 201
+ },
+ {
+  "index": 23,
+  "nom": "inondation_12",
+  "http": 201
+ },
+ {
+  "index": 24,
+  "nom": "inondation_13",
+  "http": 201
+ },
+ {
+  "index": 25,
+  "nom": "inondation_14",
+  "http": 201
+ },
+ {
+  "index": 26,
+  "nom": "inondation_15",
+  "http": 201
+ },
+ {
+  "index": 27,
+  "nom": "inondation_16",
+  "http": 201
+ },
+ {
+  "index": 28,
+  "nom": "inondation_17",
+  "http": 201
+ },
+ {
+  "index": 29,
+  "nom": "inondation_18",
+  "http": 201
+ },
+ {
+  "index": 30,
+  "nom": "inondation_19",
+  "http": 201
+ },
+ {
+  "index": 31,
+  "nom": "inondation_20",
+  "http": 201
+ },
+ {
+  "index": 32,
+  "nom": "inondation_appareil",
+  "http": 201,
+  "statut": "a_verifier",
+  "motif": "INONDATION_APPAREIL"
+ },
+ {
+  "index": 33,
+  "nom": "champ_manquant",
+  "http": 422,
+  "motif": "CHAMP_INVALIDE"
+ },
+ {
+  "index": 34,
+  "nom": "volume_inconnu",
+  "http": 422,
+  "motif": "CHAMP_INVALIDE"
+ },
+ {
+  "index": 35,
+  "nom": "geometrie_polygone",
+  "http": 422,
+  "motif": "GEOMETRIE_INVALIDE"
+ },
+ {
+  "index": 36,
+  "nom": "date_sans_fuseau",
+  "http": 422,
+  "motif": "CHAMP_INVALIDE"
+ },
+ {
+  "index": 37,
+  "nom": "champ_inconnu",
+  "http": 422,
+  "motif": "CHAMP_INVALIDE"
+ },
+ {
+  "index": 38,
+  "nom": "version_schema_2",
+  "http": 422,
+  "motif": "VERSION_SCHEMA"
+ },
+ {
+  "index": 39,
+  "nom": "pas_un_objet",
+  "http": 422,
+  "motif": "CHAMP_INVALIDE"
+ }
+]

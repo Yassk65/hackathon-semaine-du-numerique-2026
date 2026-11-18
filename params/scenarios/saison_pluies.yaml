@@ -1,0 +1,5 @@
+# Épreuve jury : saison des pluies (voies non revêtues pénalisées, production en hausse via facteur_saison_pluies).
+meta: { nom: "Saison des pluies" }
+reseau:
+  saison: pluies
+  penalite_non_revetu_pluies: 3.0

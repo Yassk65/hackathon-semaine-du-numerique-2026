@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Données lourdes (instantanés téléchargés, caches, base locale)
+data/snapshots/*
+!data/snapshots/README.md
+data/cache/
+data/photos/
+*.sqlite
+*.sqlite-journal
+*.db
+
+# Modèles téléchargés
+apps/terrain/public/models/*
+!apps/terrain/public/models/README.md
+
+# Divers
+.env
+.DS_Store
+Thumbs.db
+.pytest_tmp/
+*.sqlite-shm
+*.sqlite-wal

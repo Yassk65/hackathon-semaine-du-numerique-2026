@@ -1,0 +1,96 @@
+{
+  "$defs": {
+    "Motif": {
+      "description": "Codes stables des motifs de rejet / mise en attente (affichés traduits côté interface).",
+      "enum": [
+        "CHAMP_INVALIDE",
+        "GEOMETRIE_INVALIDE",
+        "VERSION_SCHEMA",
+        "HORS_PERIMETRE",
+        "DATE_FUTURE",
+        "TROP_ANCIEN",
+        "TYPE_NON_AUTORISE",
+        "GPS_IMPRECIS",
+        "DOUBLON_PROBABLE",
+        "VITESSE_IMPOSSIBLE",
+        "INONDATION_APPAREIL",
+        "PHOTO_REPETEE",
+        "CONFLIT_ID"
+      ],
+      "title": "Motif",
+      "type": "string"
+    },
+    "MotifDetail": {
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/Motif"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "MotifDetail",
+      "type": "object"
+    },
+    "StatutSignalement": {
+      "description": "Circuit : REÇU → À VÉRIFIER → CONFIRMÉ / FUSIONNÉ / REJETÉ.",
+      "enum": [
+        "recu",
+        "a_verifier",
+        "confirme",
+        "fusionne",
+        "rejete"
+      ],
+      "title": "StatutSignalement",
+      "type": "string"
+    }
+  },
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "statut": {
+      "$ref": "#/$defs/StatutSignalement"
+    },
+    "recu_le": {
+      "format": "date-time",
+      "title": "Recu Le",
+      "type": "string"
+    },
+    "motifs": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/MotifDetail"
+      },
+      "title": "Motifs",
+      "type": "array"
+    },
+    "photo_attendue": {
+      "description": "Vrai si `photo` est déclarée mais pas encore reçue.",
+      "title": "Photo Attendue",
+      "type": "boolean"
+    },
+    "deja_recu": {
+      "default": false,
+      "description": "Vrai si ce même signalement avait déjà été reçu (renvoi).",
+      "title": "Deja Recu",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "statut",
+    "recu_le",
+    "photo_attendue"
+  ],
+  "title": "ReponseSignalement",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

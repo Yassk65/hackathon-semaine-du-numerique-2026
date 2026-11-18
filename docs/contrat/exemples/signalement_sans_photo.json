@@ -1,0 +1,13 @@
+{
+  "type": "Feature",
+  "geometry": { "type": "Point", "coordinates": [-1.5302, 12.3651] },
+  "properties": {
+    "schema_version": 1,
+    "id": "b2e4f6a8-0c1d-4e3f-8a5b-7c9d1e2f3a4b",
+    "cree_le": "2026-11-18T10:05:12+00:00",
+    "appareil": "a7d2e0c4-1f3b-4c8a-b9e6-0d1c2b3a4f5e",
+    "type_depot": "plastiques",
+    "volume": "sac",
+    "precision_m": 15
+  }
+}

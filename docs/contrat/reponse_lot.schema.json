@@ -1,0 +1,198 @@
+{
+  "$defs": {
+    "ErreurChamp": {
+      "properties": {
+        "champ": {
+          "title": "Champ",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "champ",
+        "message"
+      ],
+      "title": "ErreurChamp",
+      "type": "object"
+    },
+    "Motif": {
+      "description": "Codes stables des motifs de rejet / mise en attente (affichés traduits côté interface).",
+      "enum": [
+        "CHAMP_INVALIDE",
+        "GEOMETRIE_INVALIDE",
+        "VERSION_SCHEMA",
+        "HORS_PERIMETRE",
+        "DATE_FUTURE",
+        "TROP_ANCIEN",
+        "TYPE_NON_AUTORISE",
+        "GPS_IMPRECIS",
+        "DOUBLON_PROBABLE",
+        "VITESSE_IMPOSSIBLE",
+        "INONDATION_APPAREIL",
+        "PHOTO_REPETEE",
+        "CONFLIT_ID"
+      ],
+      "title": "Motif",
+      "type": "string"
+    },
+    "MotifDetail": {
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/Motif"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "MotifDetail",
+      "type": "object"
+    },
+    "ReponseErreur": {
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/Motif"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "erreurs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ErreurChamp"
+          },
+          "title": "Erreurs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ReponseErreur",
+      "type": "object"
+    },
+    "ReponseSignalement": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "statut": {
+          "$ref": "#/$defs/StatutSignalement"
+        },
+        "recu_le": {
+          "format": "date-time",
+          "title": "Recu Le",
+          "type": "string"
+        },
+        "motifs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/MotifDetail"
+          },
+          "title": "Motifs",
+          "type": "array"
+        },
+        "photo_attendue": {
+          "description": "Vrai si `photo` est déclarée mais pas encore reçue.",
+          "title": "Photo Attendue",
+          "type": "boolean"
+        },
+        "deja_recu": {
+          "default": false,
+          "description": "Vrai si ce même signalement avait déjà été reçu (renvoi).",
+          "title": "Deja Recu",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "statut",
+        "recu_le",
+        "photo_attendue"
+      ],
+      "title": "ReponseSignalement",
+      "type": "object"
+    },
+    "ResultatLot": {
+      "properties": {
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Id"
+        },
+        "http": {
+          "title": "Http",
+          "type": "integer"
+        },
+        "resultat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReponseSignalement"
+            },
+            {
+              "$ref": "#/$defs/ReponseErreur"
+            }
+          ],
+          "title": "Resultat"
+        }
+      },
+      "required": [
+        "index",
+        "id",
+        "http",
+        "resultat"
+      ],
+      "title": "ResultatLot",
+      "type": "object"
+    },
+    "StatutSignalement": {
+      "description": "Circuit : REÇU → À VÉRIFIER → CONFIRMÉ / FUSIONNÉ / REJETÉ.",
+      "enum": [
+        "recu",
+        "a_verifier",
+        "confirme",
+        "fusionne",
+        "rejete"
+      ],
+      "title": "StatutSignalement",
+      "type": "string"
+    }
+  },
+  "properties": {
+    "resultats": {
+      "items": {
+        "$ref": "#/$defs/ResultatLot"
+      },
+      "title": "Resultats",
+      "type": "array"
+    }
+  },
+  "required": [
+    "resultats"
+  ],
+  "title": "ReponseLot",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,3 @@
+# Répétition de l'épreuve : panne + pluies + nouveau quartier, composés par héritage.
+herite: [panne_camions, saison_pluies, nouveau_quartier]
+meta: { nom: "Crise combinée (répétition jury)" }

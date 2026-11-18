@@ -1,0 +1,6 @@
+# Épreuve jury : 30 % de la flotte en panne.
+meta: { nom: "Panne de camions (-30 %)" }
+flotte:
+  types:
+    - { type: benne_tasseuse, nombre: 20, en_panne: 6, capacite_t: 8,  cout_km_fcfa: 900, cout_jour_fcfa: 60000 }
+    - { type: ampliroll,      nombre: 10, en_panne: 3, capacite_t: 10, cout_km_fcfa: 800, cout_jour_fcfa: 50000 }

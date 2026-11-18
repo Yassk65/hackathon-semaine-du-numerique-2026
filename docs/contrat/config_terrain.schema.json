@@ -1,0 +1,100 @@
+{
+  "$defs": {
+    "TypeDepot": {
+      "enum": [
+        "menager",
+        "plastiques",
+        "gravats",
+        "vegetaux",
+        "mixte",
+        "autre"
+      ],
+      "title": "TypeDepot",
+      "type": "string"
+    },
+    "Volume": {
+      "description": "Volume estimé à l'œil, choisi par pictogramme dans la PWA.\n\nLa correspondance en m³ est un paramètre (`signalements.volume_m3`).",
+      "enum": [
+        "sac",
+        "brouette",
+        "charrette",
+        "camion"
+      ],
+      "title": "Volume",
+      "type": "string"
+    }
+  },
+  "description": "Ce que la PWA met en cache au démarrage pour fonctionner hors connexion.",
+  "properties": {
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "version_parametres": {
+      "title": "Version Parametres",
+      "type": "integer"
+    },
+    "bbox": {
+      "maxItems": 4,
+      "minItems": 4,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Bbox",
+      "type": "array"
+    },
+    "types_autorises": {
+      "items": {
+        "$ref": "#/$defs/TypeDepot"
+      },
+      "title": "Types Autorises",
+      "type": "array"
+    },
+    "volumes": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Volume"
+      },
+      "title": "Volumes",
+      "type": "object"
+    },
+    "precision_gps_max_m": {
+      "title": "Precision Gps Max M",
+      "type": "number"
+    },
+    "photo_octets_max": {
+      "title": "Photo Octets Max",
+      "type": "integer"
+    },
+    "photo_cote_max_px": {
+      "title": "Photo Cote Max Px",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "version_parametres",
+    "bbox",
+    "types_autorises",
+    "volumes",
+    "precision_gps_max_m",
+    "photo_octets_max",
+    "photo_cote_max_px"
+  ],
+  "title": "ConfigTerrain",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

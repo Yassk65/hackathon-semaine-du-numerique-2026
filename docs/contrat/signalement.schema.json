@@ -1,0 +1,260 @@
+{
+  "$defs": {
+    "Floutage": {
+      "additionalProperties": false,
+      "description": "Compte rendu du floutage fait SUR LE TÉLÉPHONE (aucune donnée d'image ici).",
+      "properties": {
+        "detection_ok": {
+          "description": "Faux si le détecteur a échoué (alors pas de photo envoyée).",
+          "title": "Detection Ok",
+          "type": "boolean"
+        },
+        "visages": {
+          "default": 0,
+          "description": "Zones de visage floutées automatiquement.",
+          "minimum": 0,
+          "title": "Visages",
+          "type": "integer"
+        },
+        "plaques": {
+          "default": 0,
+          "description": "Zones de plaque floutées automatiquement.",
+          "minimum": 0,
+          "title": "Plaques",
+          "type": "integer"
+        },
+        "zones_manuelles": {
+          "default": 0,
+          "description": "Zones floutées à la main par l'utilisateur.",
+          "minimum": 0,
+          "title": "Zones Manuelles",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "detection_ok"
+      ],
+      "title": "Floutage",
+      "type": "object"
+    },
+    "Origine": {
+      "description": "D'où vient une donnée. Affichée sur la carte, dans les tableaux et les exports.",
+      "enum": [
+        "synthetique",
+        "estimee",
+        "terrain"
+      ],
+      "title": "Origine",
+      "type": "string"
+    },
+    "PhotoMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "sha256": {
+          "description": "SHA-256 (hex minuscule) du JPEG flouté envoyé.",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "largeur": {
+          "exclusiveMinimum": 0,
+          "maximum": 4096,
+          "title": "Largeur",
+          "type": "integer"
+        },
+        "hauteur": {
+          "exclusiveMinimum": 0,
+          "maximum": 4096,
+          "title": "Hauteur",
+          "type": "integer"
+        },
+        "octets": {
+          "exclusiveMinimum": 0,
+          "maximum": 3000000,
+          "title": "Octets",
+          "type": "integer"
+        },
+        "floutage": {
+          "$ref": "#/$defs/Floutage"
+        }
+      },
+      "required": [
+        "sha256",
+        "largeur",
+        "hauteur",
+        "octets",
+        "floutage"
+      ],
+      "title": "PhotoMeta",
+      "type": "object"
+    },
+    "Point": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "Point",
+          "title": "Type",
+          "type": "string"
+        },
+        "coordinates": {
+          "description": "[longitude, latitude] en WGS84 (ordre GeoJSON).",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Coordinates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "coordinates"
+      ],
+      "title": "Point",
+      "type": "object"
+    },
+    "ProprietesSignalement": {
+      "additionalProperties": false,
+      "description": "Champs `properties` d'un signalement envoyé par la PWA ou importé.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "description": "Version du contrat. Toujours 1 pour l'instant.",
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "id": {
+          "description": "UUID v4 généré sur le téléphone à la création. Clé d'idempotence.",
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "cree_le": {
+          "description": "Horodatage de la capture (ISO 8601 AVEC fuseau, ex. 2026-11-18T09:30:00Z).",
+          "format": "date-time",
+          "title": "Cree Le",
+          "type": "string"
+        },
+        "appareil": {
+          "description": "Identifiant anonyme de l'installation (UUID v4 tiré au 1er lancement).",
+          "format": "uuid",
+          "title": "Appareil",
+          "type": "string"
+        },
+        "equipe": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nom de l'équipe de collecte (facultatif).",
+          "title": "Equipe"
+        },
+        "type_depot": {
+          "$ref": "#/$defs/TypeDepot"
+        },
+        "volume": {
+          "$ref": "#/$defs/Volume"
+        },
+        "precision_m": {
+          "description": "Précision GPS rapportée par le navigateur (m).",
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "title": "Precision M",
+          "type": "number"
+        },
+        "commentaire": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Commentaire",
+          "type": "string"
+        },
+        "origine": {
+          "$ref": "#/$defs/Origine",
+          "default": "terrain",
+          "description": "`terrain` depuis la PWA ; `synthetique` pour les jeux de démo."
+        },
+        "photo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhotoMeta"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Absent si pas de photo ou si la détection a échoué."
+        }
+      },
+      "required": [
+        "schema_version",
+        "id",
+        "cree_le",
+        "appareil",
+        "type_depot",
+        "volume",
+        "precision_m"
+      ],
+      "title": "ProprietesSignalement",
+      "type": "object"
+    },
+    "TypeDepot": {
+      "enum": [
+        "menager",
+        "plastiques",
+        "gravats",
+        "vegetaux",
+        "mixte",
+        "autre"
+      ],
+      "title": "TypeDepot",
+      "type": "string"
+    },
+    "Volume": {
+      "description": "Volume estimé à l'œil, choisi par pictogramme dans la PWA.\n\nLa correspondance en m³ est un paramètre (`signalements.volume_m3`).",
+      "enum": [
+        "sac",
+        "brouette",
+        "charrette",
+        "camion"
+      ],
+      "title": "Volume",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Un signalement = une Feature GeoJSON Point.",
+  "properties": {
+    "type": {
+      "const": "Feature",
+      "title": "Type",
+      "type": "string"
+    },
+    "geometry": {
+      "$ref": "#/$defs/Point"
+    },
+    "properties": {
+      "$ref": "#/$defs/ProprietesSignalement"
+    }
+  },
+  "required": [
+    "type",
+    "geometry",
+    "properties"
+  ],
+  "title": "SignalementFeature",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
