@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { apiSimulation, type Plan, type Simulation } from './api'
 import { Courbe, type SerieCourbe } from './Courbe'
 import { Badge, Icon, lib, nombre } from './ui'
+import { EtudeIntervention } from './EtudeIntervention'
 
 /** Slots catégoriels validés (bleu, orange) : simulation en cours, simulation épinglée. */
 const COULEUR_COURANTE = '#2a78d6'
@@ -46,6 +47,7 @@ export function SimulationPage({ plan, scenarios, courante, epinglee, setCourant
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState('')
   const [tableaux, setTableaux] = useState(false)
+  const [vue, setVue] = useState<'intervention' | 'series'>('intervention')
 
   async function lancer() {
     if (!plan) return
@@ -64,9 +66,14 @@ export function SimulationPage({ plan, scenarios, courante, epinglee, setCourant
     .filter(Boolean) as { s: Simulation; couleur: string }[]
 
   return <div className="page simulation">
-    <header><h1>Simulation multi-acteurs</h1>
-      <p>Ménages, pré-collecteurs, points de regroupement, camions, brigade Laabal et mairie, jour après jour.
-        Même graine pour chaque tirage : deux simulations se comparent à événements identiques.</p></header>
+    <header><h1>Simulation de la collecte</h1>
+      <p>{plan ? `Plan n°${plan.id} · ${lib(plan.scenario)} · ${plan.indicateurs.points} points de regroupement` : 'Calculez un plan pour étudier les décisions de la mairie.'}</p></header>
+    <nav className="simulation-tabs" aria-label="Vue de simulation">
+      <button aria-pressed={vue === 'intervention'} onClick={() => setVue('intervention')}>Étude d’intervention</button>
+      <button aria-pressed={vue === 'series'} onClick={() => setVue('series')}>Analyse multi-scénarios</button>
+    </nav>
+    {vue === 'intervention' ? plan ? <EtudeIntervention key={plan.id} plan={plan}/> :
+      <a href="#carte">Ouvrir la carte pour calculer un plan</a> : <>
 
     <div className="filters">
       <span className="note">{plan ? <>Plan simulé : <b>n°{plan.id} · {lib(plan.scenario)}</b></> : 'Aucun plan calculé'}</span>
@@ -119,6 +126,7 @@ export function SimulationPage({ plan, scenarios, courante, epinglee, setCourant
 
       <section className="panel padded"><h2>Hypothèses du modèle</h2>
         <ul className="hypotheses">{(courante ?? epinglee)?.hypotheses.map(h => <li key={h}>{h}</li>)}</ul></section>
+    </>}
     </>}
   </div>
 }

@@ -30,11 +30,15 @@ interface Props {
   evenements?: FeatureCollection | null
   /** Si défini, un clic sur la carte appelle ce gestionnaire au lieu d'ouvrir les fiches. */
   surClic?: ((lon: number, lat: number) => void) | null
+  surCartePrete?: (m: CarteML | null) => void
+  surCamion?: (id: string) => void
 }
 
 const VIDE: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
-export function Carte({ arrondissements, signalements, plan = null, jour = 0, couches, evenements = null, surClic = null }: Props) {
+export function Carte({ arrondissements, signalements, plan = null, jour = 0, couches, evenements = null, surClic = null, surCartePrete, surCamion }: Props) {
+  const selection = useRef(surCamion)
+  selection.current = surCamion
   const clic = useRef<Props['surClic']>(null)
   clic.current = surClic
   const conteneur = useRef<HTMLDivElement>(null)
@@ -185,6 +189,7 @@ export function Carte({ arrondissements, signalements, plan = null, jour = 0, co
         if (clic.current) return
         const p = e.features?.[0]?.properties
         if (!p) return
+        selection.current?.(p.camion)
         popup(e, [['Camion ' + p.camion, 'titre'], [p.voyages + ' voyage(s) · ' + nombre(p.charge_t) + ' t collectées'],
           [nombre(p.km) + ' km · ' + nombre(p.duree_h) + ' h de travail'], [nombre(p.cout_fcfa) + ' FCFA']])
       })
@@ -223,10 +228,11 @@ export function Carte({ arrondissements, signalements, plan = null, jour = 0, co
       m.on('mouseleave', 'sig', () => (m.getCanvas().style.cursor = clic.current ? 'crosshair' : ''))
       prete.current = true
       appliquer(m, donnees.current)
+      surCartePrete?.(m)
     })
     carte.current = m
-    return () => { prete.current = false; carte.current = null; m.remove() }
-  }, [])
+    return () => { prete.current = false; carte.current = null; surCartePrete?.(null); m.remove() }
+  }, [surCartePrete])
 
   useEffect(() => {
     if (carte.current && prete.current) appliquer(carte.current, { arrondissements, signalements, plan, jour, couches, evenements })

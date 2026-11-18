@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { api, apiPlan, type Plan, type Simulation } from './api'
+import { useCallback, useEffect, useState } from 'react'
+import { api, apiEvenements, apiPlan, type Plan, type Simulation } from './api'
+import { AUCUN_EVENEMENT, type Evenements, surcharges } from './evenements'
+import { EditeurScenario } from './EditeurScenario'
 import { SimulationPage } from './SimulationPage'
 import { CarteOperationnelle } from './CarteOperationnelle'
 import { FileLaabal } from './FileLaabal'
@@ -20,6 +22,20 @@ export default function App() {
   const [page, setPage] = useState(pageActive)
   const [scenario, choisir] = useState('reference')
   const [revision, setRevision] = useState(0)
+  const [modifications, setModifications] = useState<Record<string, Evenements>>(() => {
+    try { return JSON.parse(sessionStorage.getItem('ouaga.scenarios.v1') ?? '{}') ?? {} }
+    catch { return {} }
+  })
+  useEffect(() => {
+    try { sessionStorage.setItem('ouaga.scenarios.v1', JSON.stringify(modifications)) }
+    catch { /* Les réglages restent disponibles en mémoire si le stockage est plein. */ }
+  }, [modifications])
+  const evts = modifications[scenario] ?? AUCUN_EVENEMENT
+  function setEvts(action: React.SetStateAction<Evenements>) {
+    setModifications(tous => ({ ...tous, [scenario]: typeof action === 'function'
+      ? action(tous[scenario] ?? AUCUN_EVENEMENT) : action }))
+  }
+  const base = useResource(scenario + revision, useCallback(() => apiEvenements.parametres(scenario), [scenario]))
   const [plan, setPlan] = useState<Plan | null>(null)
   const [simCourante, setSimCourante] = useState<Simulation | null>(null)
   const [simEpinglee, setSimEpinglee] = useState<Simulation | null>(null)
@@ -49,9 +65,12 @@ export default function App() {
     <aside className="rail"><nav aria-label="Navigation principale">{navigation.map(([id,icon,label]) => <a key={id} href={'#'+id} aria-current={id === page ? 'page' : undefined}><Icon name={icon}/><span>{label}</span>{id === 'file-laabal' && attente !== undefined && <b className="count">{attente}</b>}</a>)}</nav>
       <footer>Source cartographique<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap (ODbL)</a></footer></aside>
     <main>{erreur && <div className="banner" role="alert"><span>Données indisponibles · {erreur}</span><button onClick={recharger}>Réessayer</button></div>}
-      {page === 'carte' && <CarteOperationnelle zones={zones.data} signalements={sig.data} scenarios={scenarios.data ?? []} scenario={scenario} choisir={choisir} recharger={recharger} plan={plan} surNouveauPlan={setPlan}/>}
+      {base.error && <div className="banner" role="alert">{base.error}<button onClick={recharger}>Réessayer</button></div>}
+      {page === 'carte' && <CarteOperationnelle key={scenario} base={base.data ?? null} evts={evts} setEvts={setEvts} zones={zones.data} signalements={sig.data} scenarios={scenarios.data ?? []} scenario={scenario} choisir={choisir} recharger={recharger} plan={plan} surNouveauPlan={setPlan}/>}
       {page === 'file-laabal' && <FileLaabal signalements={sig.data} revision={revision} recharger={recharger}/>}
-      {(page === 'scenarios' || page === 'comparaison') && <Parametres scenario={scenario} scenarios={scenarios.data ?? []} comparer={page === 'comparaison'} revision={revision}/>}
+      {(page === 'scenarios' || page === 'comparaison') && <Parametres surcharges={surcharges(evts,base.data ?? null)} scenario={scenario} scenarios={scenarios.data ?? []} comparer={page === 'comparaison'} revision={revision}>
+        {page === 'scenarios' && base.data && <EditeurScenario key={scenario} scenario={scenario} base={base.data} evts={evts} changer={setEvts} plan={plan} appliquer={p => { setPlan(p); setSimCourante(null) }}/>}
+      </Parametres>}
       {page === 'plan-arrondissement' && (zones.data && sig.data ? <Rapports zones={zones.data} signalements={sig.data} scenario={scenario} plan={plan}/> : <Etat loading={!erreur} error={zones.error || sig.error}/>)}
       {page === 'journal' && <Journal revision={revision}/>}
       {page === 'simulation' && <SimulationPage plan={plan} scenarios={scenarios.data ?? []} courante={simCourante}

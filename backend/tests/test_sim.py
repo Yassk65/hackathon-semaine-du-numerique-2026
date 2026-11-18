@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.plan import calcul
 from app.sim.executer import simuler
-from app.sim.modele import ModeleOuaga
+from app.sim.modele import Leviers, ModeleOuaga
 from tests.test_plan import flotte, grille, params
 
 
@@ -37,6 +37,19 @@ def test_meme_graine_memes_resultats(plan):
     a = simuler(params(), plan, jours=15, repetitions=2)
     b = simuler(params(), plan, jours=15, repetitions=2)
     assert a["indicateurs"] == b["indicateurs"]
+
+
+def test_intervention_differee(plan):
+    p = params()
+    temoin = simuler(p, plan, jours=8, repetitions=2)
+    variante = simuler(p, plan, jours=8, repetitions=2, leviers=Leviers(camions_location=1),
+                       jour_intervention=4)
+    for cle, serie in temoin["indicateurs"].items():
+        assert serie["moyenne"][:3] == variante["indicateurs"][cle]["moyenne"][:3]
+    assert variante["indicateurs"]["cout_leviers_fcfa"]["moyenne"][3:] == [p.flotte.location_cout_jour_fcfa] * 5
+    stocks = variante["stock_final_par_zone_m3"]
+    assert sum(z["moyenne"] for z in stocks.values()) == pytest.approx(
+        variante["synthese"]["stock_sauvage_final_m3"]["moyenne"], abs=len(stocks) + 1)
 
 
 def test_pannes_reduisent_la_collecte(plan):

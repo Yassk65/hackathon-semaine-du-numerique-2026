@@ -14,13 +14,14 @@ interface Props {
   series: SerieCourbe[]
   format: (v: number) => string
   tableau?: boolean
+  intervention?: number
 }
 
 const L = 560, H = 210, G = 52, D = 16, HAUT = 12, BAS = 26
 
 /** Courbe temporelle (moyenne + bande P10–P90) — petits multiples de la page Simulation.
  *  Une seule échelle Y, ligne de 2 px, grille discrète, réticule + infobulle au survol et au clavier. */
-export function Courbe({ titre, sousTitre, series, format, tableau }: Props) {
+export function Courbe({ titre, sousTitre, series, format, tableau, intervention }: Props) {
   const [survol, setSurvol] = useState<number | null>(null)
   const zone = useRef<SVGSVGElement>(null)
   const idTitre = useId()
@@ -72,6 +73,8 @@ export function Courbe({ titre, sousTitre, series, format, tableau }: Props) {
           <line x1={G} x2={L - D} y1={y(t)} y2={y(t)} stroke="#e5e7eb" strokeWidth="1" />
           <text x={G - 6} y={y(t) + 4} textAnchor="end" className="courbe-axe">{format(t)}</text></g>)}
         {joursTicks.map(i => <text key={i} x={x(i)} y={H - 8} textAnchor="middle" className="courbe-axe">J{i + 1}</text>)}
+        {intervention !== undefined && <g><line x1={x(intervention-1)} x2={x(intervention-1)} y1={HAUT} y2={H-BAS} stroke="#374151" strokeDasharray="4 3"/>
+          <text x={x(intervention-1)} y={HAUT-2} textAnchor={intervention>n/2?'end':'start'} className="courbe-axe">Intervention · J{intervention}</text></g>}
         {series.map(s => <path key={s.nom + 'b'} d={bande(s.p10, s.p90)} fill={s.couleur} fillOpacity="0.14" stroke="none" />)}
         {series.map(s => <path key={s.nom} d={chemin(s.moyenne)} fill="none" stroke={s.couleur} strokeWidth="2"
           strokeLinejoin="round" strokeLinecap="round" />)}

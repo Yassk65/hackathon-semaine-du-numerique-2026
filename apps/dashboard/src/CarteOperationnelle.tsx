@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { FeatureCollection } from 'geojson'
 import { api, apiEvenements, type ParametresBase, type Plan, type Signalements } from './api'
 import { Carte, COULEURS_STATUT, type CouchesPlan } from './Carte'
-import { AUCUN_EVENEMENT, type Evenements, geometries, nombreEvenements, surcharges } from './evenements'
+import { type Evenements, geometries, nombreEvenements, surcharges } from './evenements'
 import { type ModeCarte, PanneauEvenements } from './PanneauEvenements'
 import { PanneauIA } from './PanneauIA'
 import { PanneauPlan } from './PanneauPlan'
 import { Icon, lib, nombre } from './ui'
+import type { Map as CarteML } from 'maplibre-gl'
+import { LectureTournee } from './LectureTournee'
 
 interface Props {
+  base: ParametresBase | null
+  evts: Evenements
+  setEvts: React.Dispatch<React.SetStateAction<Evenements>>
   zones?: FeatureCollection
   signalements?: Signalements
   scenarios: string[]
@@ -18,17 +23,15 @@ interface Props {
   plan: Plan | null
   surNouveauPlan: (plan: Plan) => void
 }
-export function CarteOperationnelle({ zones, signalements, scenarios, scenario, choisir, recharger, plan, surNouveauPlan }: Props) {
+export function CarteOperationnelle({ base, evts, setEvts, zones, signalements, scenarios, scenario, choisir, recharger, plan, surNouveauPlan }: Props) {
   const [jour, setJour] = useState(0)
-  const [base, setBase] = useState<ParametresBase | null>(null)
-  const [evts, setEvts] = useState<Evenements>(AUCUN_EVENEMENT)
+  const [carte, setCarte] = useState<CarteML | null>(null)
+  const [camion, choisirCamion] = useState('')
+  const jourActif = plan?.jours.find(j => j.jour === jour) ?? plan?.jours[0]
+  const tournees = jourActif?.tournees.filter(t => t.geometrie.length >= 2) ?? []
+  const tournee = tournees.find(t => t.camion === camion) ?? tournees[0]
   const [mode, setMode] = useState<ModeCarte>('aucun')
   const [messageEvt, setMessageEvt] = useState('')
-  useEffect(() => {
-    let actif = true
-    apiEvenements.parametres(scenario).then(b => { if (actif) setBase(b) }).catch(() => { if (actif) setBase(null) })
-    return () => { actif = false }
-  }, [scenario])
   const surch = useMemo(() => surcharges(evts, base), [evts, base])
   const geo = useMemo(() => geometries(evts), [evts])
   const nEvts = nombreEvenements(evts, base)
@@ -68,9 +71,9 @@ export function CarteOperationnelle({ zones, signalements, scenarios, scenario, 
     } catch (e) { setBilan('Échec de l’import · ' + String(e)) }
     finally { setBusy(false) }
   }
-  return <div className="map-workspace">
+  return <><div className="map-workspace">
     <Carte arrondissements={limites ? zones ?? null : null} signalements={points ? signalements ?? null : null}
-      plan={plan} jour={jour} couches={couches} evenements={geo} surClic={mode === 'aucun' ? null : (lon, lat) => void cliquer(lon, lat)} />
+      surCartePrete={setCarte} surCamion={choisirCamion} plan={plan} jour={jour} couches={couches} evenements={geo} surClic={mode === 'aucun' ? null : (lon, lat) => void cliquer(lon, lat)} />
     {mode !== 'aucun' && <p className="mode-carte" role="status">{mode === 'route'
       ? 'Mode « route fermée » : cliquez sur une voie (un second clic la rouvre).'
       : 'Mode « nouveau quartier » : cliquez les sommets, puis « Ajouter le quartier ».'}</p>}
@@ -101,4 +104,16 @@ export function CarteOperationnelle({ zones, signalements, scenarios, scenario, 
       <a className="button primary" href="#scenarios"><Icon name="scenarios" />Paramètres du scénario</a>
     </div>
   </div>
+  {plan && <section className="lecture-plan" aria-label="Lecture des tournées planifiées">
+    <header><strong>Tournées planifiées</strong><small>Plan n°{plan.id} · {lib(plan.scenario)}</small>
+      <select aria-label="Jour de la tournée" value={jourActif?.jour ?? 0} onChange={e => setJour(Number(e.target.value))}>
+        {plan.jours.map(j => <option key={j.jour} value={j.jour}>Jour {j.jour + 1} · {j.tournees.length} camions</option>)}</select>
+      {!!tournees.length && <select aria-label="Camion à suivre" value={tournee.camion} onChange={e => choisirCamion(e.target.value)}>
+        {tournees.map(t => <option key={t.camion} value={t.camion}>{lib(t.camion)}</option>)}</select>}
+    </header>
+    {!tournee ? <p>Aucun trajet disponible pour ce jour.</p> : !couches.tournees ?
+      <button onClick={() => setCouches({ ...couches, tournees: true })}>Afficher les tournées</button> :
+      carte && mode === 'aucun' && <LectureTournee key={plan.id + '/' + jourActif?.jour + '/' + tournee.camion}
+        carte={carte} tournee={tournee}/>}
+  </section>}</>
 }

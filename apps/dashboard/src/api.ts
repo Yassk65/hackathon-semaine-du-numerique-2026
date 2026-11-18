@@ -190,6 +190,8 @@ export const apiPlan = {
 export interface Intervalle { moyenne: number; p10: number; p90: number }
 export interface Serie { moyenne: number[]; p10: number[]; p90: number[] }
 export interface Simulation {
+  intervention?: InterventionSimulation | null
+  stock_final_par_zone_m3?: Record<string, Intervalle>
   plan_id: number
   scenario_plan: string
   scenario_parametres: string
@@ -204,8 +206,9 @@ export interface Simulation {
   origine: Origine
 }
 
+export interface InterventionSimulation extends LeviersCrise { jour: number }
 export const apiSimulation = {
-  lancer: (demande: { plan_id?: number; scenario?: string; jours?: number }) => get<Simulation>('/api/simulation', {
+  lancer: (demande: { plan_id?: number; scenario?: string; jours?: number; intervention?: InterventionSimulation }) => get<Simulation>('/api/simulation', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(demande),
   }),
 }
@@ -265,6 +268,8 @@ export interface TypeCamion { type: string; nombre: number; en_panne: number; ca
 export interface QuartierAjoute { nom: string; population: number; polygone: [number, number][] }
 /** Sous-ensemble des paramètres utile aux événements (le reste est transmis tel quel). */
 export interface ParametresBase {
+  population: { total: number }
+  abonnement: { taux_initial: number }
   flotte: { types: TypeCamion[] }
   reseau: { saison: 'seche' | 'pluies'; fermer_non_revetu_pluies: boolean; troncons_fermes: number[] }
   quartiers_ajoutes: QuartierAjoute[]

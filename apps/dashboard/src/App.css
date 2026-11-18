@@ -231,3 +231,46 @@ main { display: flex; flex-direction: column; min-width: 0; overflow: auto; }
 .evt-panel button.active { background: #b91c1c; color: #fff; }
 .mode-carte { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 3; margin: 0; background: #111827;
   color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 13px; box-shadow: 0 4px 14px #0003; }
+.scenario-editor { display: grid; gap: 12px; }
+.scenario-editor fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 12px 18px; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); }
+.scenario-editor label { display: grid; gap: 4px; font-weight: 600; }
+.scenario-editor small { font-weight: 400; }
+
+/* Garder le lecteur à portée de main et le tracé visible sur les écrans courts. */
+.map-workspace:has(+ .lecture-plan) { min-height: 185px; }
+.lecture-plan { flex: 0 0 auto; }
+@media (max-width: 740px) {
+  .map-workspace:has(+ .lecture-plan) .map-tools { display: none; }
+  .map-workspace:has(+ .lecture-plan) .map-panel { max-height: calc(100% - 24px); }
+}
+.lecture-plan { background: white; border-top: 1px solid var(--line); padding: 10px 16px; z-index: 2; }
+.lecture-plan header,.lecture-commandes { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.lecture-plan header { margin-bottom:6px; }
+.lecture-plan select { min-width:0; max-width:min(230px,100%); padding:5px 8px; }
+.lecture-temps { flex:1 1 180px; }
+.lecture-temps label { font-size:12px; font-weight:600; }
+.lecture-temps input { display:block; width:100%; accent-color:var(--primary); margin:4px 0; }
+.camion-anime { background:#14532d; color:white; border-radius:50%; border:3px solid white; box-shadow:0 1px 8px #173c2ba6; width:36px; height:36px; display:grid; place-items:center; pointer-events:none; }
+@media(max-width:740px) {
+  .lecture-plan { padding:8px; }
+  .lecture-plan header strong { font-size:13px; }
+  .lecture-plan select { max-width:47%; }
+  .lecture-commandes button { padding:5px 8px; }
+}
+.simulation-tabs {display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px;flex-wrap:wrap}
+.etude {display:grid;grid-template-columns:minmax(220px,290px) minmax(0,1fr);align-items:start;gap:16px}
+.reglages,.impact {display:grid;gap:16px}
+.reglages {padding:18px;position:sticky;top:8px}
+.reglages > label,.reglage {display:grid;gap:8px;font-size:13px}
+.reglage {border-top:1px solid var(--line);padding-top:12px}
+.reglage span {display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.reglage b {white-space:nowrap;color:var(--primary)}
+.reglage input {width:100%;margin:0;accent-color:var(--primary)}
+.impact-bilan {background:#103d30;border-radius:8px;padding:20px;color:white}
+.impact-bilan p,.impact-bilan small {color:#d8e9de}
+.impact-chiffres {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;border-top:1px solid #ffffff42;margin-top:14px;padding-top:15px}
+.impact-chiffres strong {display:block;font-size:clamp(17px,2vw,29px);font-variant-numeric:tabular-nums}
+.impact-chiffres span {font-size:12px}
+.impact .courbe {margin:14px 0 8px}
+@media(max-width:960px){.etude{grid-template-columns:1fr}.reglages{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.reglages h2{grid-column:1/-1}}
+@media(max-width:500px){.impact-chiffres{grid-template-columns:1fr}.reglages{grid-template-columns:1fr}}

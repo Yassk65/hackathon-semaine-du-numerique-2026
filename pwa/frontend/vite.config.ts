@@ -3,7 +3,13 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 // Hôtes de tunnels HTTPS autorisés pour les tests sur téléphone (Cloudflare Tunnel, ngrok).
-const tunnelHosts = [".trycloudflare.com", ".ngrok-free.app", ".ngrok.app", ".ngrok.io"];
+const tunnelHosts = [
+  ".trycloudflare.com",
+  ".ngrok-free.app",
+  ".ngrok-free.dev",
+  ".ngrok.app",
+  ".ngrok.io",
+];
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");

@@ -26,18 +26,22 @@ HYPOTHESES = [
 
 
 def simuler(params: Parametres, plan: dict, jours: int | None = None, repetitions: int | None = None,
-            leviers: Leviers | None = None) -> dict[str, Any]:
+            leviers: Leviers | None = None, jour_intervention: int = 1) -> dict[str, Any]:
     t0 = time.perf_counter()
     jours = jours or params.simulation.duree_jours
     repetitions = repetitions or params.simulation.repetitions
     series: list[list[dict[str, float]]] = []
+    zones_finales = []
     for k in range(repetitions):
-        m = ModeleOuaga(params, plan, graine=params.meta.graine + k, leviers=leviers)
+        m = ModeleOuaga(params, plan, graine=params.meta.graine + k)
         tirage = []
-        for _ in range(jours):
+        for jour in range(1, jours + 1):
+            if jour == jour_intervention and leviers is not None:
+                m.leviers = leviers
             m.step()
             tirage.append(m.etat())
         series.append(tirage)
+        zones_finales.append(dict(m.sauvage))
 
     cles = list(series[0][0])
     cube = np.array([[[jour[c] for c in cles] for jour in tirage] for tirage in series])  # (rep, jour, indic)
@@ -83,6 +87,10 @@ def simuler(params: Parametres, plan: dict, jours: int | None = None, repetition
         "graine": params.meta.graine,
         "duree_s": round(time.perf_counter() - t0, 2),
         "synthese": synthese,
+        "stock_final_par_zone_m3": {
+            z: resume(np.array([tirage.get(z, 0) for tirage in zones_finales]))
+            for z in sorted(set().union(*zones_finales))
+        },
         "indicateurs": indicateurs,
         "hypotheses": HYPOTHESES,
         "origine": "estimee",

@@ -38,9 +38,10 @@ export function PanneauEvenements({ base, evenements: e, changer, mode, choisirM
 
     <div className="evt-bloc"><h3>Flotte</h3>
       {base.flotte.types.map(t => {
-        const v = e.pannes[t.type] ?? t.en_panne
-        const fixer = (x: number) => changer({ ...e, pannes: { ...e.pannes, [t.type]: Math.max(0, Math.min(t.nombre, x)) } })
-        return <div className="evt-ligne" key={t.type}><span>{lib(t.type)} <small>({t.nombre})</small></span>
+        const total = e.flotte?.[t.type] ?? t.nombre
+        const v = Math.min(total, e.pannes[t.type] ?? t.en_panne)
+        const fixer = (x: number) => changer({ ...e, pannes: { ...e.pannes, [t.type]: Math.max(0, Math.min(total, x)) } })
+        return <div className="evt-ligne" key={t.type}><span>{lib(t.type)} <small>({total})</small></span>
           <span className="evt-compteur"><button aria-label={`Un ${lib(t.type)} de moins en panne`} onClick={() => fixer(v - 1)}>−</button>
             <b aria-live="polite">{v}</b><button aria-label={`Un ${lib(t.type)} de plus en panne`} onClick={() => fixer(v + 1)}>+</button>
             <small>en panne</small></span></div>

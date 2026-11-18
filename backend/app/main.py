@@ -41,12 +41,20 @@ class DemandeArbitrage(BaseModel):
     jours: int = Field(20, ge=5, le=90, description="Horizon de simulation de chaque évaluation.")
 
 
+class InterventionSimulation(BaseModel):
+    jour: int = Field(ge=1, le=365)
+    camions_location: int = Field(0, ge=0, le=50)
+    renfort_laabal: float = Field(0, ge=0, le=1)
+    subvention_fcfa: float = Field(0, ge=0)
+
+
 class DemandeSimulation(BaseModel):
     plan_id: int | None = Field(None, description="Plan simulé (défaut : le dernier calculé).")
     scenario: str | None = Field(None, description="Paramètres simulés (défaut : ceux du scénario du plan).")
     surcharges: dict[str, Any] | None = None
     jours: int | None = Field(None, ge=1, le=365)
     repetitions: int | None = Field(None, ge=1, le=20)
+    intervention: InterventionSimulation | None = None
 
 
 def _json(code: int, modele: Any) -> JSONResponse:
@@ -298,7 +306,17 @@ def create_app(
             p = charger(scenario, surcharges)
         except ErreurParametres as e:
             raise HTTPException(422, str(e)) from e
-        resultat = lancer(p, plan, demande.jours, demande.repetitions)
+        from app.sim.modele import Leviers
+
+        action = demande.intervention
+        if action and action.jour > (demande.jours or p.simulation.duree_jours):
+            raise HTTPException(422, "La date de l’intervention dépasse l’horizon simulé.")
+        if action and action.subvention_fcfa > p.abonnement.prix_mensuel_fcfa:
+            raise HTTPException(422, "L’aide mensuelle dépasse le prix de l’abonnement.")
+        resultat = lancer(p, plan, demande.jours, demande.repetitions,
+                          leviers=Leviers(**action.model_dump(exclude={"jour"})) if action else None,
+                          jour_intervention=action.jour if action else 1)
+        resultat["intervention"] = action.model_dump() if action else None
         resultat["scenario_parametres"] = scenario or "reference"
         return resultat
 
