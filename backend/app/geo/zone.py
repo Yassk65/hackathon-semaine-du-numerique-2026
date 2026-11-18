@@ -59,3 +59,23 @@ def arrondissement_de(lon: float, lat: float, zones: dict[str, Any]) -> str | No
         if shape(f["geometry"]).covers(pt):
             return f["properties"].get("nom")
     return None
+
+
+def perimetre(params: Parametres):
+    """Contour de la commune : data/zone/commune.geojson, sinon limite OSM `name == zone.ville`
+    du dernier instantané, sinon la bbox. Renvoie (géométrie shapely, origine)."""
+    from shapely.geometry import shape as _shape
+    from shapely.ops import unary_union
+
+    fichier = config.ZONE_DIR / "commune.geojson"
+    if fichier.exists():
+        fc = json.loads(fichier.read_text(encoding="utf-8"))
+        return unary_union([_shape(f["geometry"]) for f in fc["features"]]), "terrain"
+    instantanes = sorted(config.SNAPSHOTS_DIR.glob("limites_admin_*.geojson"))
+    if instantanes:
+        fc = json.loads(instantanes[-1].read_text(encoding="utf-8"))
+        geoms = [_shape(f["geometry"]) for f in fc["features"]
+                 if (f["properties"].get("name") or "").lower() == params.zone.ville.lower()]
+        if geoms:
+            return unary_union(geoms), "osm"
+    return box(*params.zone.bbox), Origine.SYNTHETIQUE.value

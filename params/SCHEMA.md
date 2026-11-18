@@ -21,7 +21,7 @@
 | Paramètre | Valeur | Unité | Statut | Source | Description |
 |---|---|---|---|---|---|
 | `zone.ville` | Ouagadougou | - | provisoire | Choix de l'équipe (réglage technique) | Commune étudiée. |
-| `zone.bbox` | [-1.64, 12.25, -1.4, 12.48] | degrés WGS84 [ouest, sud, est, nord] | provisoire | Emprise approximative de la commune — remplacée par les limites OSM dès qu'el… | Périmètre : tout signalement hors de cette emprise est rejeté. |
+| `zone.bbox` | [-1.66, 12.245, -1.4, 12.495] | degrés WGS84 [ouest, sud, est, nord] | provisoire | Emprise approximative de la commune — remplacée par les limites OSM dès qu'el… | Périmètre : tout signalement hors de cette emprise est rejeté. |
 | `zone.crs_metrique` | EPSG:32630 | code EPSG | provisoire | Choix de l'équipe (réglage technique) | Projection métrique pour les distances (UTM 30N couvre Ouagadougou). |
 | `zone.arrondissement_defaut` | Baskuy | - | provisoire | Choix de l'équipe (réglage technique) | Arrondissement du plan détaillé imprimable. |
 
@@ -78,6 +78,7 @@
 | `flotte.heures_service` | 8.0 | h/jour | provisoire | Hypothèse de départ — à confirmer avec la mairie | Durée de travail d'une tournée. |
 | `flotte.vitesse_moyenne_kmh` | 20.0 | km/h | provisoire | Hypothèse de départ — à confirmer avec la mairie | Vitesse moyenne sur voie revêtue, hors pénalités. |
 | `flotte.duree_service_point_min` | 15.0 | min | provisoire | Hypothèse de départ — à confirmer avec la mairie | Temps de chargement à un point de regroupement. |
+| `flotte.duree_dechargement_min` | 20.0 | min | provisoire | Hypothèse de départ — à confirmer avec la mairie | Temps de vidage d'un camion à la décharge. |
 | `flotte.depot` | {"nom": "Garage municipal (position provisoire)", "lon": -1.52, "lat": 12.37,… | site | provisoire | Hypothèse de départ — à confirmer avec la mairie | Garage de départ et d'arrivée des camions. |
 | `flotte.decharges` | [{"nom": "CTVD de Polesgo (position approximative)", "lon": -1.45, "lat": 12.… | sites | provisoire | Hypothèse de départ — à confirmer avec la mairie | Sites de vidage (CTVD, centres de transit). |
 
@@ -136,6 +137,10 @@
 | `optimisation.duree_max_s` | 20.0 | s | provisoire | Choix de l'équipe (réglage technique) | Temps de calcul maximal par arrondissement. |
 | `optimisation.penalite_changement` | 500.0 | m équivalents | provisoire | Choix de l'équipe (réglage technique) | Coût ajouté pour chaque point ou affectation modifié par rapport au plan préc… |
 | `optimisation.paralleliser` | true | - | provisoire | Choix de l'équipe (réglage technique) | Résoudre les arrondissements en parallèle. |
+| `optimisation.taille_maille_m` | 300.0 | m | provisoire | Choix de l'équipe (réglage technique) | Côté des mailles de demande (agrégation du bâti / de la voirie). |
+| `optimisation.espacement_candidats_m` | 400.0 | m | provisoire | Choix de l'équipe (réglage technique) | Espacement des emplacements candidats aux points de regroupement. |
+| `optimisation.facteur_detour_precollecte` | 1.3 | multiplicateur | provisoire | Choix de l'équipe (réglage technique) | Distance réelle d'une charrette ≈ distance à vol d'oiseau × ce facteur. |
+| `optimisation.penalite_non_servi_m` | 50000.0 | m équivalents par m³ | provisoire | Choix de l'équipe (réglage technique) | Coût d'un m³/jour non servi (doit rester très supérieur aux distances réelles). |
 
 ## `simulation`
 

@@ -10,11 +10,13 @@ import sqlite3
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from app import __version__, db
 from app.ingest import decisions as dec
@@ -23,8 +25,14 @@ from app.ingest.service import PHOTO_COTE_MAX_PX, PHOTO_OCTETS_MAX, Ingesteur
 from app.params import docs as pdocs
 from app.params.loader import ErreurParametres, charger, dict_effectif, lister_scenarios
 from app.params.models import Parametres
+from app.plan import calcul as plan_calcul
 
 LOT_MAX = 500
+
+
+class DemandePlan(BaseModel):
+    scenario: str | None = None
+    surcharges: dict[str, Any] | None = None
 
 
 def _json(code: int, modele: Any) -> JSONResponse:
@@ -41,6 +49,7 @@ def create_app(
     params: Parametres | None = None,
     maintenant: Callable[[], datetime] | None = None,
     dossier_photos: Path | None = None,
+    reseau=None,
 ) -> FastAPI:
     params = params or charger()
     cx: sqlite3.Connection = db.connecter(chemin_db)
@@ -56,6 +65,7 @@ def create_app(
         allow_methods=["*"], allow_headers=["*"],
     )
     app.state.cx, app.state.ingesteur, app.state.params = cx, ing, params
+    app.state.reseau = reseau  # None → réseau OSM réel chargé à la demande
 
     # ------------------------------------------------------------------ santé / config terrain
 
@@ -198,6 +208,58 @@ def create_app(
     @app.get("/api/rejets-techniques")
     def rejets_techniques(limite: int = 100) -> list[dict]:
         return [dict(r) for r in cx.execute("SELECT * FROM rejets_techniques ORDER BY id DESC LIMIT ?", (limite,))]
+
+    # ------------------------------------------------------------------ plan de gestion
+
+    verrou_plan = Lock()
+
+    @app.post("/api/plan/calculer")
+    def calculer_plan(demande: DemandePlan) -> dict:
+        """Recalcule le plan (placement + tournées) pour un scénario. Bloquant, < 30 s visé."""
+        try:
+            p = charger(demande.scenario, demande.surcharges)
+        except ErreurParametres as e:
+            raise HTTPException(422, str(e)) from e
+        if not verrou_plan.acquire(blocking=False):
+            raise HTTPException(409, "Un recalcul est déjà en cours")
+        try:
+            precedent = plan_calcul.dernier(cx)
+            plan = plan_calcul.calculer(p, demande.scenario, cx, precedent=precedent, reseau_=_reseau_app())
+        except FileNotFoundError as e:
+            raise HTTPException(503, f"Réseau routier absent : {e}") from e
+        finally:
+            verrou_plan.release()
+        plan["difference"] = plan_calcul.resume_diff(precedent, plan)
+        plan["id"] = plan_calcul.enregistrer(cx, plan)
+        return plan
+
+    def _reseau_app():
+        return app.state.reseau if getattr(app.state, "reseau", None) is not None else plan_calcul.reseau()
+
+    @app.get("/api/plan/dernier")
+    def plan_dernier() -> dict:
+        plan = plan_calcul.dernier(cx)
+        if not plan:
+            raise HTTPException(404, "Aucun plan calculé")
+        return plan
+
+    @app.get("/api/plans")
+    def plans() -> list[dict]:
+        out = []
+        for r in cx.execute("SELECT id, scenario, calcule_le, plan_json FROM plans ORDER BY id DESC LIMIT 50"):
+            pl = json.loads(r["plan_json"])
+            out.append({"id": r["id"], "scenario": r["scenario"], "calcule_le": r["calcule_le"],
+                        "duree_s": pl.get("duree_s"), "indicateurs": pl.get("indicateurs"),
+                        "controles_ok": sum(c["ok"] for c in pl.get("controles", [])),
+                        "controles": len(pl.get("controles", []))})
+        return out
+
+    @app.get("/api/plans/{id_}")
+    def plan_par_id(id_: int) -> dict:
+        r = cx.execute("SELECT id, plan_json FROM plans WHERE id = ?", (id_,)).fetchone()
+        if not r:
+            raise HTTPException(404, "Plan inconnu")
+        return {"id": r["id"], **json.loads(r["plan_json"])}
 
     # ------------------------------------------------------------------ paramètres / zone
 

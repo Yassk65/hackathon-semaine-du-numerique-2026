@@ -13,7 +13,7 @@ meta:
 
 zone:
   ville: Ouagadougou
-  bbox: [-1.640, 12.250, -1.400, 12.480]   # emprise approximative — remplacée par les limites OSM
+  bbox: [-1.660, 12.245, -1.400, 12.495]   # englobe le contour OSM de la commune (contrôle rapide)
   crs_metrique: "EPSG:32630"               # UTM zone 30N
   arrondissement_defaut: Baskuy
 
@@ -54,6 +54,7 @@ flotte:
   heures_service: 8
   vitesse_moyenne_kmh: 20
   duree_service_point_min: 15
+  duree_dechargement_min: 20
   depot:
     { nom: "Garage municipal (position provisoire)", lon: -1.5200, lat: 12.3700, note: "à confirmer avec la mairie" }
   decharges:
@@ -92,6 +93,10 @@ optimisation:
   duree_max_s: 20
   penalite_changement: 500
   paralleliser: true
+  taille_maille_m: 300
+  espacement_candidats_m: 400
+  facteur_detour_precollecte: 1.3
+  penalite_non_servi_m: 50000
 
 simulation:
   duree_jours: 90

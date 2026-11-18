@@ -187,6 +187,9 @@ class Flotte(Strict):
     duree_service_point_min: float = P(
         unite="min", source=SRC_MAIRIE, description="Temps de chargement à un point de regroupement.", ge=0
     )
+    duree_dechargement_min: float = P(
+        unite="min", source=SRC_MAIRIE, description="Temps de vidage d'un camion à la décharge.", ge=0
+    )
     depot: Site = P(unite="site", source=SRC_MAIRIE, description="Garage de départ et d'arrivée des camions.")
     decharges: list[Site] = P(
         unite="sites", source=SRC_MAIRIE, description="Sites de vidage (CTVD, centres de transit).", min_length=1
@@ -272,6 +275,22 @@ class Optimisation(Strict):
         description="Coût ajouté pour chaque point ou affectation modifié par rapport au plan précédent (stabilité).", ge=0,
     )
     paralleliser: bool = P(unite="-", source=SRC_EQUIPE, description="Résoudre les arrondissements en parallèle.")
+    taille_maille_m: float = P(
+        unite="m", source=SRC_EQUIPE, description="Côté des mailles de demande (agrégation du bâti / de la voirie).",
+        ge=50, le=2000,
+    )
+    espacement_candidats_m: float = P(
+        unite="m", source=SRC_EQUIPE, description="Espacement des emplacements candidats aux points de regroupement.",
+        ge=50, le=3000,
+    )
+    facteur_detour_precollecte: float = P(
+        unite="multiplicateur", source=SRC_EQUIPE,
+        description="Distance réelle d'une charrette ≈ distance à vol d'oiseau × ce facteur.", ge=1,
+    )
+    penalite_non_servi_m: float = P(
+        unite="m équivalents par m³", source=SRC_EQUIPE,
+        description="Coût d'un m³/jour non servi (doit rester très supérieur aux distances réelles).", gt=0,
+    )
 
 
 class Simulation(Strict):

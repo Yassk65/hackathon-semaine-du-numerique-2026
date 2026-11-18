@@ -24,3 +24,22 @@ def delta_deg(rayon_m: float, lat: float) -> tuple[float, float]:
     dlat = rayon_m / 111_320.0
     dlon = rayon_m / (111_320.0 * max(math.cos(math.radians(lat)), 1e-6))
     return dlon, dlat
+
+
+class ProjectionLocale:
+    """Projection équirectangulaire locale (mètres) — précise à <0,1 % à l'échelle d'une ville."""
+
+    def __init__(self, lon0: float, lat0: float) -> None:
+        self.lon0, self.lat0 = lon0, lat0
+        self.kx = 111_320.0 * math.cos(math.radians(lat0))
+        self.ky = 110_574.0
+
+    def xy(self, lon, lat):
+        import numpy as np
+
+        return (np.asarray(lon) - self.lon0) * self.kx, (np.asarray(lat) - self.lat0) * self.ky
+
+    def lonlat(self, x, y):
+        import numpy as np
+
+        return np.asarray(x) / self.kx + self.lon0, np.asarray(y) / self.ky + self.lat0
