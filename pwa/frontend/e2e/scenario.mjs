@@ -93,6 +93,46 @@ try {
   ok("Réouverture hors ligne et déverrouillage par mot de passe sans réseau");
   await shot(page, "accueil-hors-ligne");
 
+  // 3. Signalement hors ligne : GPS avec précision affichée
+  await page.getByRole("link", { name: "Signaler", exact: true }).click();
+  await page.getByText("±8 m").waitFor({ timeout: 15_000 });
+  await page.getByText("Position retenue").waitFor({ timeout: 15_000 });
+  ok("GPS hors ligne : précision ±8 m affichée, recherche arrêtée (≤ 15 m)");
+  await page.getByRole("button", { name: "Dépotoir sauvage" }).click();
+  await page.getByRole("button", { name: "Important" }).click();
+  await page.getByLabel("Note (facultatif)").fill("Test e2e – derrière le marché");
+  await shot(page, "formulaire");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByText("Hors ligne – en attente du réseau").first().waitFor({ timeout: 10_000 });
+  const local = await poll(page, async () => {
+    const req = indexedDB.open("laabal");
+    const dbh = await new Promise((res, rej) => ((req.onsuccess = () => res(req.result)), (req.onerror = rej)));
+    const all = await new Promise((res) => {
+      const r = dbh.transaction("reports").objectStore("reports").getAll();
+      r.onsuccess = () => res(r.result);
+    });
+    dbh.close();
+    return all.length ? all : null;
+  });
+  const r0 = local[0];
+  assert(r0.syncState === "pending" && r0.accuracyM === 8 && r0.positionSource === "gps" && r0.positionStatus === "ok", JSON.stringify(r0));
+  assert(typeof r0.positionTimestamp === "number" && r0.positionTimestamp !== null, "positionTimestamp enregistré");
+  ok("Signalement enregistré localement, état « en attente » (hors ligne)");
+  await shot(page, "liste-hors-ligne");
+
+  // 4. Fermeture / réouverture : le signalement est toujours là
+  await page.close();
+  page = await ctx.newPage();
+  await page.goto(`${BASE}/signalements`);
+  await page.getByLabel("Mot de passe").fill(PASS);
+  await page.getByRole("button", { name: "Déverrouiller" }).click();
+  await page.getByText("Dépotoir sauvage").first().waitFor();
+  await page.getByText("Hors ligne – en attente du réseau").first().waitFor();
+  ok("Après fermeture/réouverture hors ligne, le signalement est toujours là");
+  await page.goto(BASE);
+  await page.getByLabel("Mot de passe").fill(PASS);
+  await page.getByRole("button", { name: "Déverrouiller" }).click();
+
   globalThis.__e2e = { ctx, page };
   if (process.env.E2E_STOP_AFTER === "auth") throw "stop";
 

@@ -72,3 +72,13 @@ Choix faits sans validation préalable (règle : l'option la plus simple, notée
   Si ses jetons sont refusés, ses rapports restent en attente jusqu'à sa reconnexion.
 - Pas de bouton « Se déconnecter » (non demandé) : « Changer d'agent » sur l'écran verrouillé.
 - Seed de démonstration : `agent1`, `agent2`, `superviseur`, mot de passe `laabal2026`.
+
+## GPS
+
+- `watchPosition` démarre à l'ouverture de l'écran « Nouveau signalement » (juste après le clic sur
+  « Signaler ») ; la permission est demandée à ce moment. Enregistrer avant la fin fige la meilleure
+  position obtenue.
+- Erreurs `POSITION_UNAVAILABLE` / `TIMEOUT` : la recherche continue jusqu'à 30 s ; seul un refus
+  (`PERMISSION_DENIED`) l'arrête aussitôt. Bouton « Relancer » pour une nouvelle recherche.
+- Case « Position fausse : à corriger plus tard » ⇒ `positionStatus = a_corriger` (coordonnées GPS
+  conservées). Le pin manuel (`positionSource = manual`) n'existe qu'avec la carte hors ligne.
