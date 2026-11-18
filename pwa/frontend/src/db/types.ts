@@ -80,6 +80,8 @@ export interface BlurStats {
   faces: number;
   persons: number;
   vehicles: number;
+  /** Plaques repérées par analyse d'image (ajout postérieur au modèle initial, facultatif). */
+  plates?: number;
   manualMasks: number;
 }
 

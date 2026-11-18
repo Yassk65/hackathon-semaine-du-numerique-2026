@@ -2,13 +2,24 @@
 import { clientsClaim } from "workbox-core";
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { ASSET_CACHE, ASSET_PATH_RE } from "./offline/constants";
 import { BG_SYNC_TAG, runSync } from "./sync/engine";
 
 declare let self: ServiceWorkerGlobalScope;
 
-// App shell + modèles MediaPipe + WASM (liste injectée au build par vite-plugin-pwa).
+// App shell (< 1 Mo, liste injectée au build) : installation rapide même sur réseau lent.
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
+
+// WASM et modèles du floutage : servis depuis le cache rempli par la page (barre de progression,
+// reprise). URL versionnée (?rev=…) : correspondance exacte, sinon réseau.
+registerRoute(
+  ({ url, request }) => request.method === "GET" && url.origin === self.location.origin && ASSET_PATH_RE.test(url.pathname),
+  async ({ request }) => {
+    const cache = await caches.open(ASSET_CACHE);
+    return (await cache.match(request.url)) ?? fetch(request);
+  },
+);
 
 // Navigation hors ligne : toutes les routes de l'app servent index.html (sauf l'API).
 registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/^\/api\//] }));

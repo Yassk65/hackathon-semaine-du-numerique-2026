@@ -1,8 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { BlurStats } from "../db/types";
 import { uuidv4 } from "../lib/uuid";
-import { preloadDetectors } from "./detector";
-import { composeMasked, detectZones, exportJpeg, loadWorkingImage, releaseCanvas, sha256Hex } from "./pipeline";
+import { ensureOfflineAssets, formatMo, getOfflineState } from "../offline/assets";
+import { useOfflineState } from "../offline/useOfflineState";
+import { CameraCapture } from "./CameraCapture";
+import { loadDetectors, releaseDetectors } from "./detector";
+import {
+  composeMasked,
+  DEFAULT_CONFIG,
+  detectZones,
+  exportJpeg,
+  loadWorkingImage,
+  releaseCanvas,
+  sha256Hex,
+  type DetectionStep,
+} from "./pipeline";
 import { countByKind, normalizeRect, zoneAt, type Rect, type Zone } from "./zones";
 
 export interface ProcessedPhoto {
@@ -20,20 +32,48 @@ interface Props {
   onChange: (p: ProcessedPhoto | null) => void;
   /** true tant qu'une photo est en cours de traitement ou d'édition (enregistrement bloqué). */
   onBusyChange: (busy: boolean) => void;
+  /**
+   * Juste avant d'ouvrir la galerie ou l'appareil photo du téléphone (l'app passe en arrière-plan
+   * et Android peut la fermer) : sauvegarder le brouillon et préparer la reprise.
+   */
+  onBeforeExternalPicker?: () => void;
+  /** Le sélecteur précédent a été interrompu par une fermeture de l'app : message d'aide. */
+  interruptedPicker?: boolean;
 }
 
 type Phase =
   | { kind: "idle" }
-  | { kind: "processing" }
+  | { kind: "processing"; step?: Step }
   | { kind: "editing"; detector: "mediapipe" | "none"; autoFailed: boolean; error?: string }
   | { kind: "exporting" }
   | { kind: "failed"; message: string };
 
-const COLORS: Record<Zone["kind"], string> = { face: "#ff1744", person: "#ff9100", vehicle: "#2979ff", manual: "#00e676" };
+const COLORS: Record<Zone["kind"], string> = {
+  face: "#ff1744",
+  person: "#ff9100",
+  vehicle: "#2979ff",
+  plate: "#d500f9",
+  manual: "#00e676",
+};
 const TAP_PX = 12;
+type Step = DetectionStep | "download" | "decode";
+const STEP_LABELS: Record<Step, string> = {
+  download: "Téléchargement des modèles de floutage (une seule fois)…",
+  decode: "Ouverture de la photo…",
+  models: "Préparation des modèles…",
+  faces: "Recherche des visages…",
+  objects: "Recherche des personnes et véhicules…",
+  plates: "Recherche des plaques…",
+};
+type Source = "camera" | "gallery" | "native";
 
-export function PhotoCapture({ value, onChange, onBusyChange }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export function PhotoCapture({ value, onChange, onBusyChange, onBeforeExternalPicker, interruptedPicker }: Props) {
+  const nativeRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState<Source>("camera");
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const offline = useOfflineState();
   const displayRef = useRef<HTMLCanvasElement>(null);
   const workRef = useRef<HTMLCanvasElement | null>(null); // image NON floutée : en mémoire seulement pendant l'édition
   const dragRef = useRef<{ x: number; y: number; id: number } | null>(null);
@@ -42,12 +82,25 @@ export function PhotoCapture({ value, onChange, onBusyChange }: Props) {
   const [zones, setZones] = useState<Zone[]>([]);
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
 
-  // Modèles chargés à la demande : à l'ouverture de l'écran de signalement, pas au démarrage.
-  useEffect(() => preloadDetectors(), []);
+  // Modèles préchargés pendant que l'agent cadre sa photo, s'ils sont déjà en cache.
+  const offlineReady = offline.kind === "ready";
+  useEffect(() => {
+    if (offlineReady && cameraOpen) void loadDetectors(DEFAULT_CONFIG).catch(() => undefined);
+  }, [offlineReady, cameraOpen]);
+
+  // App en arrière-plan (galerie, appareil photo du téléphone, autre app) : on libère la mémoire
+  // des modèles pour réduire le risque qu'Android ferme l'app.
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "hidden") void releaseDetectors();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
 
   useEffect(() => {
-    onBusyChange(phase.kind === "processing" || phase.kind === "editing" || phase.kind === "exporting");
-  }, [phase.kind, onBusyChange]);
+    onBusyChange(phase.kind === "processing" || phase.kind === "editing" || phase.kind === "exporting" || cameraOpen);
+  }, [phase.kind, cameraOpen, onBusyChange]);
 
   // Aperçu de la photo validée (déjà floutée).
   useEffect(() => {
@@ -96,22 +149,58 @@ export function PhotoCapture({ value, onChange, onBusyChange }: Props) {
     g.setLineDash([]);
   }, [phase.kind, zones, draft]);
 
-  async function onFile(file: File | undefined) {
-    if (inputRef.current) inputRef.current.value = ""; // ne pas garder de référence à l'original
-    if (!file) return;
-    discardWork();
-    onChange(null);
-    setPhase({ kind: "processing" });
+  /** Floutage d'une image de travail (≤ 1280 px), quelle que soit sa provenance. */
+  async function processWork(work: HTMLCanvasElement) {
+    workRef.current = work;
     try {
-      const work = await loadWorkingImage(file);
-      workRef.current = work;
-      const det = await detectZones(work);
+      // Fichiers de floutage pas encore en cache : on finit de les télécharger (progression affichée).
+      // Sans réseau, on continue : plaques + masque manuel.
+      if (getOfflineState().kind !== "ready" && navigator.onLine) {
+        setPhase({ kind: "processing", step: "download" });
+        await ensureOfflineAssets();
+      }
+      const det = await detectZones(work, DEFAULT_CONFIG, (step) => setPhase({ kind: "processing", step }));
       setZones(det.zones);
       setPhase({ kind: "editing", detector: det.detector, autoFailed: det.autoFailed, error: det.error });
     } catch (e) {
       discardWork();
       setPhase({ kind: "failed", message: `Photo impossible à traiter (${(e as Error).message}). Le signalement peut être enregistré sans photo.` });
     }
+  }
+
+  function start(from: Source) {
+    discardWork();
+    onChange(null);
+    setSource(from);
+  }
+
+  async function onFile(file: File | undefined, from: Source) {
+    // Ne pas garder de référence à l'original
+    if (nativeRef.current) nativeRef.current.value = "";
+    if (galleryRef.current) galleryRef.current.value = "";
+    if (!file) return;
+    start(from);
+    setPhase({ kind: "processing", step: "decode" });
+    let work: HTMLCanvasElement;
+    try {
+      work = await loadWorkingImage(file);
+    } catch (e) {
+      setPhase({ kind: "failed", message: `Photo impossible à ouvrir (${(e as Error).message}). Essayez une autre photo ou enregistrez sans photo.` });
+      return;
+    }
+    await processWork(work);
+  }
+
+  function onCameraCapture(work: HTMLCanvasElement) {
+    setCameraOpen(false);
+    start("camera");
+    setPhase({ kind: "processing", step: "models" });
+    void processWork(work);
+  }
+
+  function openCamera() {
+    setCameraError(null);
+    setCameraOpen(true);
   }
 
   function toImage(e: ReactPointerEvent<HTMLCanvasElement>) {
@@ -187,26 +276,101 @@ export function PhotoCapture({ value, onChange, onBusyChange }: Props) {
   }
 
   const counts = countByKind(zones);
-  const total = counts.faces + counts.persons + counts.vehicles + counts.manualMasks;
+  const total = counts.faces + counts.persons + counts.vehicles + counts.plates + counts.manualMasks;
+  const busy = phase.kind === "processing" || phase.kind === "exporting";
+  const retake = !!value || phase.kind === "editing";
+
+  /** Caméra intégrée (l'app reste ouverte) ou, à défaut, appareil photo du téléphone ; plus la galerie. */
+  const pickers = (small: boolean) => (
+    <div className="row">
+      {cameraError ? (
+        <label
+          htmlFor="photo-native"
+          className={`btn secondary${small ? " small" : ""}`}
+          aria-disabled={busy}
+          onClick={() => onBeforeExternalPicker?.()}
+        >
+          📷 {retake ? "Reprendre" : "Appareil photo"}
+        </label>
+      ) : (
+        <button type="button" className={`btn secondary${small ? " small" : ""}`} disabled={busy} onClick={openCamera}>
+          📷 {retake ? "Reprendre" : "Prendre une photo"}
+        </button>
+      )}
+      <label
+        htmlFor="photo-gallery"
+        className={`btn secondary${small ? " small" : ""}`}
+        aria-disabled={busy}
+        onClick={() => onBeforeExternalPicker?.()}
+      >
+        🖼️ Importer
+      </label>
+    </div>
+  );
 
   return (
     <section className="card" aria-labelledby="photo-title">
       <h2 id="photo-title">Photo (facultatif)</h2>
       <input
-        ref={inputRef}
-        id="photo-input"
+        ref={nativeRef}
+        id="photo-native"
         type="file"
         accept="image/*"
         capture="environment"
         className="sr-only"
-        aria-label="Prendre une photo"
-        onChange={(e) => void onFile(e.target.files?.[0])}
+        aria-label="Appareil photo du téléphone"
+        disabled={busy}
+        onChange={(e) => void onFile(e.target.files?.[0], "native")}
+      />
+      <input
+        ref={galleryRef}
+        id="photo-gallery"
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/*"
+        className="sr-only"
+        aria-label="Importer une photo"
+        disabled={busy}
+        onChange={(e) => void onFile(e.target.files?.[0], "gallery")}
       />
 
-      {phase.kind === "processing" && (
-        <p className="gps" role="status">
-          <span className="spinner" aria-hidden="true" /> Floutage automatique sur l'appareil…
+      {cameraOpen && (
+        <CameraCapture
+          onCapture={onCameraCapture}
+          onCancel={() => setCameraOpen(false)}
+          onUnavailable={(reason) => {
+            setCameraOpen(false);
+            setCameraError(reason);
+          }}
+        />
+      )}
+
+      {interruptedPicker && phase.kind === "idle" && !value && (
+        <p className="notice" role="status">
+          Le téléphone a fermé l'application pendant le choix de la photo (mémoire insuffisante). Votre saisie est
+          conservée : reprenez la photo.
         </p>
+      )}
+      {cameraError && phase.kind === "idle" && (
+        <p className="muted" role="status">
+          {cameraError} Utilisez « Appareil photo » (appareil du téléphone) ou « Importer ». Pour réactiver la caméra
+          intégrée : réglages du site dans Chrome → Caméra → Autoriser.
+        </p>
+      )}
+
+      {phase.kind === "processing" && (
+        <div className="progress-line" role="status" aria-live="polite">
+          <p className="gps" style={{ margin: 0 }}>
+            <span className="spinner" aria-hidden="true" /> Floutage sur l'appareil – {STEP_LABELS[phase.step ?? "decode"]}
+          </p>
+          {phase.step === "download" && offline.kind === "downloading" && (
+            <>
+              <progress max={offline.total} value={offline.loaded} aria-label="Téléchargement des modèles" />
+              <span className="muted">
+                {formatMo(offline.loaded)} / {formatMo(offline.total)} ({Math.floor((offline.loaded / offline.total) * 100)} %)
+              </span>
+            </>
+          )}
+        </div>
       )}
       {phase.kind === "exporting" && <p role="status">Préparation de la photo floutée…</p>}
       {phase.kind === "failed" && (
@@ -219,7 +383,16 @@ export function PhotoCapture({ value, onChange, onBusyChange }: Props) {
         <>
           {phase.autoFailed && (
             <p className="error-text" role="alert">
-              Détection automatique indisponible : masquez vous-même les visages, personnes et plaques.
+              {offlineReady
+                ? "Détection automatique indisponible sur cet appareil"
+                : "Modèles de floutage pas encore téléchargés (réseau nécessaire une fois)"}{" "}
+              : masquez vous-même les visages et personnes. Les plaques détectées sont déjà masquées.
+            </p>
+          )}
+          {source === "gallery" && (
+            <p className="muted" style={{ margin: "0 0 8px" }}>
+              Photo importée : vérifiez qu'elle a bien été prise à l'endroit signalé. Ses métadonnées (date, GPS,
+              appareil) sont supprimées.
             </p>
           )}
           <p
@@ -228,12 +401,16 @@ export function PhotoCapture({ value, onChange, onBusyChange }: Props) {
             data-faces={counts.faces}
             data-persons={counts.persons}
             data-vehicles={counts.vehicles}
+            data-plates={counts.plates}
             data-manual={counts.manualMasks}
             aria-live="polite"
             style={{ margin: "0 0 8px" }}
           >
             {total} zone(s) masquée(s) : {counts.faces} visage(s) · {counts.persons} personne(s) · {counts.vehicles} véhicule(s) ·{" "}
-            {counts.manualMasks} zone manuelle(s)
+            {counts.plates} plaque(s) · {counts.manualMasks} zone manuelle(s)
+          </p>
+          <p className="muted" style={{ margin: "0 0 8px" }}>
+            Vérifiez l'aperçu : la détection automatique peut oublier un visage ou une plaque lointaine.
           </p>
           <div className="photo-stage">
             <canvas
@@ -255,14 +432,10 @@ export function PhotoCapture({ value, onChange, onBusyChange }: Props) {
             <button type="button" className="btn" onClick={() => void validate()}>
               Valider la photo
             </button>
-            <div className="row">
-              <label htmlFor="photo-input" className="btn secondary small">
-                Reprendre
-              </label>
-              <button type="button" className="btn ghost small" onClick={remove}>
-                Sans photo
-              </button>
-            </div>
+            {pickers(true)}
+            <button type="button" className="btn ghost small" onClick={remove}>
+              Sans photo
+            </button>
           </div>
         </>
       )}
@@ -273,22 +446,16 @@ export function PhotoCapture({ value, onChange, onBusyChange }: Props) {
           <p className="muted" style={{ marginBottom: 8 }}>
             Floutée sur l'appareil, sans métadonnées ({Math.round(value.sizeBytes / 1024)} Ko).
           </p>
-          <div className="row">
-            <label htmlFor="photo-input" className="btn secondary small">
-              Reprendre
-            </label>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {pickers(true)}
             <button type="button" className="btn ghost small" onClick={remove}>
-              Supprimer
+              Supprimer la photo
             </button>
           </div>
         </>
       )}
 
-      {(phase.kind === "idle" || phase.kind === "failed") && !value && (
-        <label htmlFor="photo-input" className="btn secondary">
-          📷 Prendre une photo
-        </label>
-      )}
+      {(phase.kind === "idle" || phase.kind === "failed") && !value && pickers(false)}
     </section>
   );
 }

@@ -69,6 +69,20 @@ export class GeoCapture {
     this.clear();
   }
 
+  /**
+   * Position reprise d'un brouillon (app fermée par Android pendant la photo) : gardée si elle est
+   * meilleure que ce que la recherche en cours a trouvé ; la recherche continue pour l'améliorer.
+   */
+  seed(pos: CapturedPosition): void {
+    const best = this.state.best;
+    if (best && (best.accuracyM ?? Infinity) <= (pos.accuracyM ?? Infinity)) return;
+    this.set({
+      best: pos,
+      status: this.state.status === "searching" ? "searching" : "done",
+      message: this.state.status === "searching" ? this.state.message : undefined,
+    });
+  }
+
   private clear() {
     if (this.watchId != null && this.geo) this.geo.clearWatch(this.watchId);
     this.watchId = null;

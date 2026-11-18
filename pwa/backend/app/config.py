@@ -31,6 +31,8 @@ class Settings:
     login_ip_window_s: int = 300
     login_user_fail_limit: int = 10   # échecs par identifiant
     login_user_window_s: int = 900
+    # Pont vers la plateforme de planification (vide = désactivé, voir app/pont.py)
+    pont_cle: str = ""
 
     def validate(self) -> None:
         if not self.jwt_secret or len(self.jwt_secret) < 32:
@@ -51,6 +53,7 @@ def load_settings() -> Settings:
         cors_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()],
         access_ttl_s=int(os.getenv("ACCESS_TTL_S", "900")),
         refresh_ttl_s=int(os.getenv("REFRESH_TTL_S", str(30 * 24 * 3600))),
+        pont_cle=os.getenv("PONT_CLE", "").strip(),
     )
     s.validate()
     return s

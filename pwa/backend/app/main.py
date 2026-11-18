@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import auth, photos, reports
+from . import auth, photos, pont, reports
 from .config import Settings, load_settings
 from .db import init_db, now_ms
 from .errors import install_error_handlers
@@ -44,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(reports.router)
     app.include_router(photos.router)
+    app.include_router(pont.router)
 
     @app.get("/api/health")
     def health() -> dict:

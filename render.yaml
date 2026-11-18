@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: laabal-signaler
+    runtime: docker
+    dockerfilePath: ./pwa/Dockerfile
+    dockerContext: ./pwa
+    healthCheckPath: /api/health
+    plan: starter
+    disk:
+      name: signalements
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DB_PATH
+        value: /var/data/laabal.db
+      - key: PHOTOS_DIR
+        value: /var/data/photos
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PONT_CLE
+        sync: false

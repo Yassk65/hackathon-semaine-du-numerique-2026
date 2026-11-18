@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from "react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AgentContext } from "./auth/AgentContext";
+import { unlockAvailability } from "./auth/lockPolicy";
+import { clearExternalPicker, consumeResume } from "./lib/resume";
 import { checkOnlineIfDue } from "./auth/tokens";
 import { useIdleLock } from "./auth/useIdleLock";
 import { getCurrentSession } from "./auth/session";
@@ -14,6 +16,7 @@ import { NewReportScreen } from "./ui/NewReportScreen";
 import { ReportDetailScreen } from "./ui/ReportDetailScreen";
 import { ReportsScreen } from "./ui/ReportsScreen";
 import { NetworkBadge } from "./ui/NetworkBadge";
+import { OfflineBanner } from "./ui/OfflineBanner";
 import { UpdateBanner } from "./ui/UpdateBanner";
 
 const TITLES: Record<string, string> = {
@@ -65,6 +68,23 @@ function AuthGate({ children }: { children: ReactNode }) {
     if (unlocked) void checkOnlineIfDue();
   }, [unlocked]);
 
+  // Redémarrage forcé par Android pendant le choix d'une photo (< 3 min) : retour direct au
+  // signalement en cours, sans mot de passe. Une réouverture normale reste verrouillée.
+  const navigate = useNavigate();
+  const resumeChecked = useRef(false);
+  useEffect(() => {
+    if (resumeChecked.current || session === null) return; // null = chargement
+    resumeChecked.current = true;
+    if (!session) {
+      clearExternalPicker();
+      return;
+    }
+    if (consumeResume(session.agentId) && unlockAvailability(session, Date.now()).ok) {
+      setUnlockedFor(session.agentId);
+      navigate("/signaler", { replace: true, state: { resumed: true } });
+    }
+  }, [session, navigate]);
+
   const agent = useMemo(
     () => (session ? { agentId: session.agentId, displayName: session.displayName, deviceId: session.deviceId } : null),
     [session?.agentId, session?.displayName, session?.deviceId], // eslint-disable-line react-hooks/exhaustive-deps
@@ -77,6 +97,7 @@ function AuthGate({ children }: { children: ReactNode }) {
     return (
       <div className="app">
         <TopBar />
+        <OfflineBanner />
         <LoginScreen presetUsername={ended?.username} reason={ended?.reason} onSuccess={(s) => setUnlockedFor(s.agentId)} />
       </div>
     );
@@ -85,6 +106,7 @@ function AuthGate({ children }: { children: ReactNode }) {
     <AgentContext.Provider value={agent}>
       <div className="app" inert={!unlocked}>
         <TopBar onLock={lock} />
+        <OfflineBanner />
         {children}
       </div>
       {!unlocked && (
@@ -94,6 +116,7 @@ function AuthGate({ children }: { children: ReactNode }) {
               <h1>Laabal – Signaler</h1>
               <NetworkBadge />
             </header>
+            <OfflineBanner />
             <LockScreen session={session} onUnlock={(s) => setUnlockedFor(s.agentId)} />
           </div>
         </div>

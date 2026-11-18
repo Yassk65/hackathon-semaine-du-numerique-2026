@@ -9,6 +9,7 @@ import type { SyncSummary } from "../sync/engine";
 import { syncNow } from "../sync/triggers";
 import { useSyncActivity } from "../sync/useSyncActivity";
 import { formatTime } from "./labels";
+import { OfflineReadyBadge } from "./OfflineBanner";
 
 function summaryText(s: SyncSummary): string {
   if (s.offline) return "Réseau indisponible : les signalements restent en attente.";
@@ -85,6 +86,7 @@ export function HomeScreen() {
         Mes signalements
       </Link>
 
+      <OfflineReadyBadge />
       <p className="muted center" style={{ fontSize: "0.8rem" }} data-testid="app-build">
         Version {__APP_BUILD__}
       </p>
