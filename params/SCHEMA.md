@@ -48,7 +48,9 @@
 | `abonnement.prix_mensuel_fcfa` | 1500.0 | FCFA/ménage/mois | provisoire | Hypothèse de départ — à confirmer avec la mairie | Prix de l'abonnement. |
 | `abonnement.sensibilite_prix` | 0.15 | par 1000 FCFA | provisoire | Choix de l'équipe (réglage technique) — calibrable (IA 8.4) | Baisse relative de la probabilité de s'abonner par tranche de 1000 FCFA. |
 | `abonnement.sensibilite_distance` | 0.3 | par km | provisoire | Choix de l'équipe (réglage technique) — calibrable (IA 8.4) | Baisse relative de la probabilité de s'abonner par km jusqu'au point de regro… |
-| `abonnement.propension_depot_sauvage` | 0.6 | part | provisoire | Choix de l'équipe (réglage technique) — calibrable (IA 8.4) | Part des déchets non collectés d'un ménage qui finit en dépotoir sauvage. |
+| `abonnement.prix_reference_fcfa` | 1500.0 | FCFA/ménage/mois | provisoire | Hypothèse de départ — à confirmer avec la mairie | Prix auquel correspond `taux_initial` (référence de l'effet prix en simulation). |
+| `abonnement.vitesse_adoption` | 0.03 | part/jour | provisoire | Choix de l'équipe (réglage technique) — calibrable (IA 8.4) | Part de l'écart au taux d'abonnement « désiré » comblée chaque jour (simulati… |
+| `abonnement.propension_depot_sauvage` | 0.35 | part | provisoire | Choix de l'équipe (réglage technique) — calibrable (IA 8.4) | Part des déchets non collectés d'un ménage qui finit en dépotoir sauvage. |
 
 ## `precollecte`
 
@@ -79,6 +81,8 @@
 | `flotte.vitesse_moyenne_kmh` | 20.0 | km/h | provisoire | Hypothèse de départ — à confirmer avec la mairie | Vitesse moyenne sur voie revêtue, hors pénalités. |
 | `flotte.duree_service_point_min` | 15.0 | min | provisoire | Hypothèse de départ — à confirmer avec la mairie | Temps de chargement à un point de regroupement. |
 | `flotte.duree_dechargement_min` | 20.0 | min | provisoire | Hypothèse de départ — à confirmer avec la mairie | Temps de vidage d'un camion à la décharge. |
+| `flotte.location_capacite_t` | 8.0 | t/voyage | provisoire | Hypothèse de départ — à confirmer avec la mairie | Capacité d'un camion loué en cas de crise. |
+| `flotte.location_cout_jour_fcfa` | 180000.0 | FCFA/jour | provisoire | Hypothèse de départ — à confirmer avec la mairie | Coût journalier d'un camion loué avec chauffeur (carburant inclus). |
 | `flotte.depot` | {"nom": "Garage municipal (position provisoire)", "lon": -1.52, "lat": 12.37,… | site | provisoire | Hypothèse de départ — à confirmer avec la mairie | Garage de départ et d'arrivée des camions. |
 | `flotte.decharges` | [{"nom": "CTVD de Polesgo (position approximative)", "lon": -1.45, "lat": 12.… | sites | provisoire | Hypothèse de départ — à confirmer avec la mairie | Sites de vidage (CTVD, centres de transit). |
 
@@ -134,7 +138,7 @@
 
 | Paramètre | Valeur | Unité | Statut | Source | Description |
 |---|---|---|---|---|---|
-| `optimisation.duree_max_s` | 20.0 | s | provisoire | Choix de l'équipe (réglage technique) | Temps de calcul maximal par arrondissement. |
+| `optimisation.duree_max_s` | 15.0 | s | provisoire | Choix de l'équipe (réglage technique) | Temps de calcul maximal par arrondissement. |
 | `optimisation.penalite_changement` | 500.0 | m équivalents | provisoire | Choix de l'équipe (réglage technique) | Coût ajouté pour chaque point ou affectation modifié par rapport au plan préc… |
 | `optimisation.paralleliser` | true | - | provisoire | Choix de l'équipe (réglage technique) | Résoudre les arrondissements en parallèle. |
 | `optimisation.taille_maille_m` | 300.0 | m | provisoire | Choix de l'équipe (réglage technique) | Côté des mailles de demande (agrégation du bâti / de la voirie). |
@@ -148,6 +152,9 @@
 |---|---|---|---|---|---|
 | `simulation.duree_jours` | 90 | jours | provisoire | Choix de l'équipe (réglage technique) | Horizon simulé. |
 | `simulation.repetitions` | 5 | tirages | provisoire | Choix de l'équipe (réglage technique) | Nombre de tirages pour les intervalles. |
+| `simulation.volume_depotoir_m3` | 5.0 | m³ | provisoire | Choix de l'équipe (réglage technique) | Volume moyen d'un dépotoir sauvage (pour compter les dépotoirs actifs). |
+| `simulation.resorption_informelle_jour` | 0.01 | part du stock/jour | provisoire | Choix de l'équipe (réglage technique) — calibrable (IA 8.4) | Part des dépôts sauvages qui disparaît chaque jour hors Laabal (brûlage, récu… |
+| `simulation.stock_sauvage_initial_m3` | 40000.0 | m³ | provisoire | Hypothèse de départ — à confirmer avec la mairie (à estimer avec les signalem… | Volume déjà accumulé dans les dépotoirs sauvages au début de la simulation. |
 
 ## `ia`
 

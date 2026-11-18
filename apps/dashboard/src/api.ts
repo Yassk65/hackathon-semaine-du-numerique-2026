@@ -183,3 +183,77 @@ export const apiPlan = {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario }),
   }),
 }
+
+// ------------------------------------------------------------------ simulation
+
+export interface Intervalle { moyenne: number; p10: number; p90: number }
+export interface Serie { moyenne: number[]; p10: number[]; p90: number[] }
+export interface Simulation {
+  plan_id: number
+  scenario_plan: string
+  scenario_parametres: string
+  parametres: string
+  jours: number
+  repetitions: number
+  graine: number
+  duree_s: number
+  synthese: Record<string, Intervalle>
+  indicateurs: Record<string, Serie>
+  hypotheses: string[]
+  origine: Origine
+}
+
+export const apiSimulation = {
+  lancer: (demande: { plan_id?: number; scenario?: string; jours?: number }) => get<Simulation>('/api/simulation', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(demande),
+  }),
+}
+
+// ------------------------------------------------------------------ IA 8.5 : diagnostic et arbitrage
+
+export interface Constat {
+  code: string
+  gravite: 'critique' | 'serieux' | 'attention' | 'info'
+  titre: string
+  message: string
+  chiffres: Record<string, number>
+}
+export interface Diagnostic {
+  plan_id: number
+  scenario: string
+  resume: string
+  constats: Constat[]
+  leviers: { levier: string; titre: string; pourquoi: string }[]
+  methode: string
+}
+export interface LeviersCrise { renfort_laabal: number; camions_location: number; subvention_fcfa: number }
+export interface Compromis {
+  leviers: LeviersCrise
+  collecte_t_j: number
+  risque: number
+  cout_mensuel_fcfa: number
+  dans_budget: boolean
+}
+export interface Arbitrage {
+  plan_id: number
+  horizon_jours: number
+  evaluations: number
+  duree_s: number
+  methode: string
+  sans_levier: Omit<Compromis, 'leviers' | 'dans_budget'>
+  front: Compromis[]
+  recommande: Compromis | null
+  explication: string
+  surcharges_plan: Record<string, unknown> | null
+  origine: Origine
+}
+
+export const apiIA = {
+  diagnostic: (planId: number) => get<Diagnostic>(`/api/ia/diagnostic?plan_id=${planId}`),
+  arbitrage: (planId: number) => get<Arbitrage>('/api/ia/arbitrage', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan_id: planId }),
+  }),
+  appliquer: (scenario: string, surcharges: Record<string, unknown>) => get<Plan>('/api/plan/calculer', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario, surcharges }),
+  }),
+}

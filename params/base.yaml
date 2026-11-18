@@ -31,7 +31,9 @@ abonnement:
   prix_mensuel_fcfa: 1500
   sensibilite_prix: 0.15
   sensibilite_distance: 0.30
-  propension_depot_sauvage: 0.60
+  prix_reference_fcfa: 1500
+  vitesse_adoption: 0.03
+  propension_depot_sauvage: 0.35   # le reste : brûlage, enfouissement, filières informelles
 
 precollecte:
   nb_precollecteurs: 1200
@@ -55,6 +57,8 @@ flotte:
   vitesse_moyenne_kmh: 20
   duree_service_point_min: 15
   duree_dechargement_min: 20
+  location_capacite_t: 8
+  location_cout_jour_fcfa: 180000
   depot:
     { nom: "Garage municipal (position provisoire)", lon: -1.5200, lat: 12.3700, note: "à confirmer avec la mairie" }
   decharges:
@@ -90,7 +94,7 @@ signalements:
   max_par_appareil_heure: 20
 
 optimisation:
-  duree_max_s: 20
+  duree_max_s: 15   # budget des solveurs ; le recalcul complet doit rester < 30 s
   penalite_changement: 500
   paralleliser: true
   taille_maille_m: 300
@@ -101,6 +105,9 @@ optimisation:
 simulation:
   duree_jours: 90
   repetitions: 5
+  volume_depotoir_m3: 5
+  resorption_informelle_jour: 0.01
+  stock_sauvage_initial_m3: 40000
 
 ia:
   active: true

@@ -110,6 +110,10 @@ def _resoudre_zone(nom: str, vol: np.ndarray, paires: list[tuple[int, int, float
     ouverts_g, affect_g = _glouton(vol, paires, cands, cap, k, precedent)
     if duree_max <= 0 or not paires:
         return ResultatZone(nom, "glouton", ouverts_g, affect_g, k, time.perf_counter() - t0)
+    # CP-SAT seulement là où il peut changer quelque chose : une demande atteignable reste non servie.
+    atteignables = {i for i, _, _ in paires}
+    if all(i in affect_g for i in atteignables):
+        return ResultatZone(nom, "glouton (tout servi)", ouverts_g, affect_g, k, time.perf_counter() - t0)
 
     o = params.optimisation
     vol_l = np.rint(vol * ECHELLE_L).astype(np.int64)

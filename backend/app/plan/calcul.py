@@ -82,7 +82,19 @@ def calculer(
     t = top("demande", t)
 
     prec_points = [(p["lon"], p["lat"]) for p in (precedent or {}).get("points", [])]
-    cands, isoles = cd.generer(params, r, per, precedents=prec_points)
+    supplementaires: list[tuple[float, float]] = []
+    if params.ia.active and params.ia.candidats_clustering:
+        try:  # IA 8.2 : candidats supplémentaires au cœur des foyers de demande ; repli = grille seule
+            from app.ai.candidats import proposer
+
+            # Ciblé là où la grille régulière peut tomber à côté de l'habitat : les quartiers ajoutés.
+            cibles = {q.nom for q in params.quartiers_ajoutes}
+            if cibles:
+                supplementaires = proposer(params, dem, zones_cibles=cibles)
+        except Exception as e:  # noqa: BLE001
+            chrono["ia_candidats_erreur"] = str(e)[:200]
+    t = top("ia_candidats", t)
+    cands, isoles = cd.generer(params, r, per, precedents=prec_points, supplementaires=supplementaires)
     t = top("candidats", t)
 
     pl = pm.placer(params, dem, cands, duree_max_s=budget * PART_PLACEMENT)
@@ -94,6 +106,8 @@ def calculer(
     servi = pl.affectation >= 0
     vol_point = np.bincount(pl.affectation[servi], weights=dem.volume_precollecte_m3_j[servi], minlength=cands.n)
     pop_point = np.bincount(pl.affectation[servi], weights=dem.population[servi], minlength=cands.n)
+    dist_point = np.bincount(pl.affectation[servi], weights=dem.population[servi] * pl.distance_m[servi],
+                             minlength=cands.n) / np.maximum(pop_point, 1e-9)
     ouverts = pl.ouverts
     charges_t = vol_point[ouverts] * f * params.dechets.densite_kg_m3 / 1000
     jour_point = _calendrier(charges_t, n_jours)
@@ -105,6 +119,7 @@ def calculer(
         points.append({
             "id": cands.nom[j], "lon": lon, "lat": lat, "jour": int(jour_point[k]),
             "volume_m3_j": round(float(vol_point[j]), 2), "population": int(pop_point[j]),
+            "distance_moy_m": round(float(dist_point[j])),
             "remplissage": round(float(vol_point[j] * f / params.points_regroupement.capacite_m3), 3),
             "charge_t": round(float(charges_t[k]), 2), "existant": bool(cands.existant[j]),
             "nouveau": bool(prec_points) and (round(lon, 5), round(lat, 5)) not in prec_set,
@@ -211,6 +226,8 @@ def calculer(
         "calcule_le": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "duree_s": duree,
         "chrono_s": chrono,
+        "ia": {"candidats_supplementaires": len(supplementaires),
+               "points_issus_de_l_ia": sum(1 for j in pl.ouverts if cands.nom[j].startswith("IA"))},
         "solveurs": {
             "placement": sorted({z.solveur for z in pl.zones}),
             "tournees": sorted({jr.solveur for jr in jours}),

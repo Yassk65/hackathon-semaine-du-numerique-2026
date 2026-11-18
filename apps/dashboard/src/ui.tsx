@@ -5,7 +5,7 @@ const labels: Record<string, string> = {
   crise_jury: 'Crise combinée', hausse_abonnements: 'Hausse des abonnements', budget_reduit: 'Budget réduit',
   nouveau_quartier: 'Nouveau quartier', a_verifier: 'À vérifier', confirme: 'Confirmé', rejete: 'Rejeté',
   fusionne: 'Fusionné', recu: 'Reçu', synthetique: 'Synthétique', estimee: 'Estimée', menager: 'Ménager',
-  vegetaux: 'Végétaux', remettre_a_verifier: 'Remettre à vérifier',
+  vegetaux: 'Végétaux', serieux: 'sérieux', critique: 'critique', attention: 'attention', remettre_a_verifier: 'Remettre à vérifier',
 }
 export function lib(value: string) {
   const words = value.replaceAll('_', ' ').toLocaleLowerCase('fr')
@@ -22,6 +22,7 @@ const paths = {
   scenarios: 'M3 6h6m4 0h8 M3 12h12m4 0h2 M3 18h3m4 0h11 M9 3v6m6 0v6m-9 0v6',
   comparaison: 'M4 20V9h4v11z M10 20V4h4v16z M16 20v-8h4v8z',
   rapports: 'M6 3h9l4 5v13H6z M14 3v6h5 M9 13h7 M9 17h7',
+  simulation: 'M3 20h18 M4 16l5-6 4 3 6-8',
   journal: 'M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 7v6l4 2',
   upload: 'M12 16V3m-5 5 5-5 5 5 M4 15v5h16v-5',
   camion: 'M2 6h12v11H2z M14 10h4l4 4v3h-8 M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M20 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0',

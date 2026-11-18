@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { FeatureCollection } from 'geojson'
 import { api, type Plan, type Signalements } from './api'
 import { Carte, COULEURS_STATUT, type CouchesPlan } from './Carte'
+import { PanneauIA } from './PanneauIA'
 import { PanneauPlan } from './PanneauPlan'
 import { Icon, lib, nombre } from './ui'
 
@@ -54,6 +55,7 @@ export function CarteOperationnelle({ zones, signalements, scenarios, scenario, 
         {bilan && <p className="notice" role="status">{bilan}</p>}
         <PanneauPlan plan={plan} scenario={scenario} surNouveauPlan={p => { setJour(0); surNouveauPlan(p) }} jour={jour}
           choisirJour={setJour} couches={couches} changerCouches={setCouches} />
+        <PanneauIA plan={plan} surNouveauPlan={p => { setJour(0); surNouveauPlan(p) }} />
       </>}
     </section>
     <div className="map-tools panel" aria-label="Scénarios et paramètres">

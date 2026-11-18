@@ -16,10 +16,14 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
+from shapely.geometry import Point
+from shapely.geometry.base import BaseGeometry
+from shapely.prepared import prep
 
 from app import config
 from app.domain import StatutSignalement
 from app.geo.util import dans_bbox, delta_deg, haversine_m
+from app.geo.zone import perimetre as charger_perimetre
 from app.ingest.schema import (
     ErreurChamp,
     Motif,
@@ -50,9 +54,11 @@ class Ingesteur:
         params: Parametres,
         maintenant: Callable[[], datetime] = lambda: datetime.now(UTC),
         dossier_photos: Path | None = None,
+        perimetre: BaseGeometry | None = None,
     ) -> None:
         self.cx = cx
         self.params = params
+        self.contour = prep(perimetre if perimetre is not None else charger_perimetre(params)[0])
         self.maintenant = maintenant
         self.dossier_photos = dossier_photos or (config.DATA_DIR / "photos")
         self._verrou = threading.Lock()
@@ -98,6 +104,8 @@ class Ingesteur:
         cree = p.cree_le.astimezone(UTC)
         if not dans_bbox(lon, lat, self.params.zone.bbox):
             m(Motif.HORS_PERIMETRE, f"Position [{lon:.5f}, {lat:.5f}] hors du périmètre de {self.params.zone.ville}", True)
+        elif not self.contour.covers(Point(lon, lat)):
+            m(Motif.HORS_PERIMETRE, "Position hors du contour de la commune", True)
         if cree > maintenant + timedelta(minutes=cfg.tolerance_horloge_min):
             m(Motif.DATE_FUTURE, f"Date de capture {_iso(cree)} postérieure à la réception {_iso(maintenant)}", True)
         if cree < maintenant - timedelta(days=cfg.anciennete_max_jours):

@@ -1,0 +1,14 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "titre": "Signalements de terrain vérifiés",
+    "licence": "ODbL-1.0",
+    "licence_statut": "à confirmer",
+    "attribution": "Projet Assainissement de Ouaga",
+    "genere_le": "2026-11-18T02:26:08.443004+00:00",
+    "nombre": 0,
+    "origine": "terrain",
+    "avertissement": "Observations vérifiées par la brigade Laabal à la date indiquée. La situation évolue."
+  },
+  "features": []
+}

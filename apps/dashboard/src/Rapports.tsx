@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FeatureCollection, Geometry, Position } from 'geojson'
-import type { Signalements } from './api'
+import type { Plan, Signalements } from './api'
+import { PlanArrondissement } from './PlanArrondissement'
 import { Badge, Icon, lib, nombre } from './ui'
 
 function dansAnneau([x,y]: Position, anneau: Position[]) {
@@ -18,8 +19,12 @@ function contient(g: Geometry, p: Position) {
 function totaux(nom: string, origine: string) {
   return { nom, origine, total: 0, confirme: 0, attente: 0, volume: 0 }
 }
-export function Rapports({ zones, signalements, scenario }: { zones: FeatureCollection; signalements: Signalements; scenario: string }) {
-  const [filtre, setFiltre] = useState('')
+export function Rapports({ zones, signalements, scenario, plan }: { zones: FeatureCollection; signalements: Signalements; scenario: string; plan: Plan | null }) {
+  // Arrondissement du plan détaillé par défaut : Baskuy (paramètre zone.arrondissement_defaut).
+  const [filtre, setFiltre] = useState(() => {
+    const i = zones.features.findIndex(z => z.properties?.nom === 'Baskuy')
+    return i >= 0 ? String(i) : ''
+  })
   const lignes = useMemo(() => {
     const result = zones.features.map((z,i) => totaux(String(z.properties?.nom || z.properties?.name || 'Zone ' + (i+1)), String(z.properties?.origine ?? '')))
     const hors = totaux('Hors zone identifiée', '')
@@ -44,5 +49,7 @@ export function Rapports({ zones, signalements, scenario }: { zones: FeatureColl
       <section className="panel padded"><h2>Contrôles de cohérence</h2><ul className="checks"><li><strong>Origine des observations</strong>{['terrain','synthetique','estimee'].map(o => <span key={o}><Badge value={o}/> {signalements.features.filter(f => f.properties.origine === o).length}</span>)}<small>Ensemble de la commune</small></li>
       <li><strong>Limites administratives</strong>{rows.some(r => r.origine === 'synthetique') ? 'Des limites synthétiques sont utilisées dans ce bilan.' : 'Découpage fourni par l’API.'}</li><li><strong>Scénario actif</strong>{lib(scenario)}<small>Les observations sont communes aux scénarios. Les indicateurs de collecte attendent un plan calculé.</small></li></ul></section></div>
     <section className="panel"><div className="panel-head"><h2>Par arrondissement</h2><small>Signalements consolidés</small></div><div className="table-scroll"><table><thead><tr><th>Arrondissement</th><th>Reçus</th><th>Confirmés</th><th>À vérifier</th><th>Volume confirmé</th></tr></thead><tbody>{rows.map(r => <tr key={r.nom}><td>{r.nom} {r.origine && <Badge value={r.origine}/>}</td><td>{r.total}</td><td>{r.confirme}</td><td>{r.attente}</td><td>{nombre(r.volume)} m³</td></tr>)}</tbody></table></div></section>
+      <PlanArrondissement plan={plan} zone={filtre && zones.features[Number(filtre)] ? zones.features[Number(filtre)] : null}
+      nom={filtre ? lignes[Number(filtre)]?.nom ?? null : null} />
   </div>
 }

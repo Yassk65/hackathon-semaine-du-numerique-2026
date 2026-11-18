@@ -125,6 +125,14 @@ class Abonnement(Strict):
         unite="par km", source=SRC_EQUIPE + " — calibrable (IA 8.4)",
         description="Baisse relative de la probabilité de s'abonner par km jusqu'au point de regroupement.", ge=0,
     )
+    prix_reference_fcfa: float = P(
+        unite="FCFA/ménage/mois", source=SRC_MAIRIE,
+        description="Prix auquel correspond `taux_initial` (référence de l'effet prix en simulation).", gt=0,
+    )
+    vitesse_adoption: float = P(
+        unite="part/jour", source=SRC_EQUIPE + " — calibrable (IA 8.4)",
+        description="Part de l'écart au taux d'abonnement « désiré » comblée chaque jour (simulation).", ge=0, le=1,
+    )
     propension_depot_sauvage: float = P(
         unite="part", source=SRC_EQUIPE + " — calibrable (IA 8.4)",
         description="Part des déchets non collectés d'un ménage qui finit en dépotoir sauvage.", ge=0, le=1,
@@ -189,6 +197,13 @@ class Flotte(Strict):
     )
     duree_dechargement_min: float = P(
         unite="min", source=SRC_MAIRIE, description="Temps de vidage d'un camion à la décharge.", ge=0
+    )
+    location_capacite_t: float = P(
+        unite="t/voyage", source=SRC_MAIRIE, description="Capacité d'un camion loué en cas de crise.", gt=0
+    )
+    location_cout_jour_fcfa: float = P(
+        unite="FCFA/jour", source=SRC_MAIRIE,
+        description="Coût journalier d'un camion loué avec chauffeur (carburant inclus).", ge=0,
     )
     depot: Site = P(unite="site", source=SRC_MAIRIE, description="Garage de départ et d'arrivée des camions.")
     decharges: list[Site] = P(
@@ -296,6 +311,19 @@ class Optimisation(Strict):
 class Simulation(Strict):
     duree_jours: int = P(unite="jours", source=SRC_EQUIPE, description="Horizon simulé.", ge=1)
     repetitions: int = P(unite="tirages", source=SRC_EQUIPE, description="Nombre de tirages pour les intervalles.", ge=1)
+    volume_depotoir_m3: float = P(
+        unite="m³", source=SRC_EQUIPE, description="Volume moyen d'un dépotoir sauvage (pour compter les dépotoirs actifs).",
+        gt=0,
+    )
+    resorption_informelle_jour: float = P(
+        unite="part du stock/jour", source=SRC_EQUIPE + " — calibrable (IA 8.4)",
+        description="Part des dépôts sauvages qui disparaît chaque jour hors Laabal (brûlage, récupération informelle, "
+                    "ruissellement).", ge=0, le=1,
+    )
+    stock_sauvage_initial_m3: float = P(
+        unite="m³", source=SRC_MAIRIE + " (à estimer avec les signalements vérifiés)",
+        description="Volume déjà accumulé dans les dépotoirs sauvages au début de la simulation.", ge=0,
+    )
 
 
 class IA(Strict):

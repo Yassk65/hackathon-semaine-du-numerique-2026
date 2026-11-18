@@ -16,7 +16,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import __version__, db
 from app.ingest import decisions as dec
@@ -33,6 +33,19 @@ LOT_MAX = 500
 class DemandePlan(BaseModel):
     scenario: str | None = None
     surcharges: dict[str, Any] | None = None
+
+
+class DemandeArbitrage(BaseModel):
+    plan_id: int | None = Field(None, description="Plan à arbitrer (défaut : le dernier calculé).")
+    jours: int = Field(20, ge=5, le=90, description="Horizon de simulation de chaque évaluation.")
+
+
+class DemandeSimulation(BaseModel):
+    plan_id: int | None = Field(None, description="Plan simulé (défaut : le dernier calculé).")
+    scenario: str | None = Field(None, description="Paramètres simulés (défaut : ceux du scénario du plan).")
+    surcharges: dict[str, Any] | None = None
+    jours: int | None = Field(None, ge=1, le=365)
+    repetitions: int | None = Field(None, ge=1, le=20)
 
 
 def _json(code: int, modele: Any) -> JSONResponse:
@@ -229,6 +242,7 @@ def create_app(
             raise HTTPException(503, f"Réseau routier absent : {e}") from e
         finally:
             verrou_plan.release()
+        plan["surcharges"] = demande.surcharges  # pour relire le plan avec SES paramètres (diagnostic, simulation)
         plan["difference"] = plan_calcul.resume_diff(precedent, plan)
         plan["id"] = plan_calcul.enregistrer(cx, plan)
         return plan
@@ -260,6 +274,70 @@ def create_app(
         if not r:
             raise HTTPException(404, "Plan inconnu")
         return {"id": r["id"], **json.loads(r["plan_json"])}
+
+    # ------------------------------------------------------------------ simulation
+
+    @app.post("/api/simulation")
+    def simuler(demande: DemandeSimulation) -> dict:
+        """Simule un plan sur N jours (multi-acteurs, graine fixe). Permet le « et si » : un plan calculé
+        pour un scénario peut être simulé avec les paramètres d'un autre."""
+        from app.sim.executer import simuler as lancer
+
+        if demande.plan_id is not None:
+            r = cx.execute("SELECT id, plan_json FROM plans WHERE id = ?", (demande.plan_id,)).fetchone()
+            plan = {"id": r["id"], **json.loads(r["plan_json"])} if r else None
+        else:
+            plan = plan_calcul.dernier(cx)
+        if not plan:
+            raise HTTPException(404, "Aucun plan à simuler : calculer d'abord un plan")
+        scenario = demande.scenario or (plan.get("scenario") if plan.get("scenario") in lister_scenarios() else None)
+        surcharges = demande.surcharges if demande.surcharges is not None else (
+            plan.get("surcharges") if not demande.scenario or demande.scenario == plan.get("scenario") else None)
+        try:
+            p = charger(scenario, surcharges)
+        except ErreurParametres as e:
+            raise HTTPException(422, str(e)) from e
+        resultat = lancer(p, plan, demande.jours, demande.repetitions)
+        resultat["scenario_parametres"] = scenario or "reference"
+        return resultat
+
+    # ------------------------------------------------------------------ IA (8.5) : diagnostic et arbitrage de crise
+
+    def _plan_et_params(plan_id: int | None):
+        if plan_id is not None:
+            r = cx.execute("SELECT id, plan_json FROM plans WHERE id = ?", (plan_id,)).fetchone()
+            plan = {"id": r["id"], **json.loads(r["plan_json"])} if r else None
+        else:
+            plan = plan_calcul.dernier(cx)
+        if not plan:
+            raise HTTPException(404, "Aucun plan : calculer d'abord un plan")
+        scenario = plan.get("scenario") if plan.get("scenario") in lister_scenarios() else None
+        return plan, charger(scenario, plan.get("surcharges"))
+
+    @app.get("/api/ia/diagnostic")
+    def diagnostic(plan_id: int | None = None) -> dict:
+        """Analyse déterministe des causes de tension d'un plan (aucun modèle de langage)."""
+        from app.ai.diagnostic import diagnostiquer
+
+        plan, p = _plan_et_params(plan_id)
+        return diagnostiquer(plan, p, _reseau_app())
+
+    @app.post("/api/ia/arbitrage")
+    def arbitrage(demande: DemandeArbitrage) -> dict:
+        """Front de Pareto (NSGA-II) des leviers de crise, évalués sur la simulation multi-acteurs."""
+        from app.ai.arbitrage import arbitrer
+        from app.geo.zone import arrondissements as arr
+
+        plan, p = _plan_et_params(demande.plan_id)
+        if not p.ia.active or not p.ia.arbitrage_crise:
+            raise HTTPException(409, "Arbitrage IA désactivé dans les paramètres (ia.arbitrage_crise)")
+        return arbitrer(p, plan, arr(p), jours=demande.jours)
+
+    # ------------------------------------------------------------------ exports de données ouvertes (tâche Codex n°1)
+
+    from app.api import exports
+
+    app.include_router(exports.router)
 
     # ------------------------------------------------------------------ paramètres / zone
 

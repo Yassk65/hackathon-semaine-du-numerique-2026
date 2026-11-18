@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, apiPlan, type Plan } from './api'
+import { api, apiPlan, type Plan, type Simulation } from './api'
+import { SimulationPage } from './SimulationPage'
 import { CarteOperationnelle } from './CarteOperationnelle'
 import { FileLaabal } from './FileLaabal'
 import { Journal, Parametres } from './Parametres'
@@ -9,7 +10,7 @@ import './App.css'
 
 const navigation = [
   ['carte','carte','Carte'], ['file-laabal','file','File Laabal'], ['scenarios','scenarios','Scénarios'],
-  ['comparaison','comparaison','Comparaison'], ['plan-arrondissement','rapports','Plan d’arrondissement'], ['journal','journal','Journal'],
+  ['comparaison','comparaison','Comparaison'], ['simulation','simulation','Simulation'], ['plan-arrondissement','rapports','Plan d’arrondissement'], ['journal','journal','Journal'],
 ] as const
 function pageActive() {
   return navigation.find(([id]) => id === window.location.hash.slice(1))?.[0] ?? 'carte'
@@ -20,6 +21,8 @@ export default function App() {
   const [scenario, choisir] = useState('reference')
   const [revision, setRevision] = useState(0)
   const [plan, setPlan] = useState<Plan | null>(null)
+  const [simCourante, setSimCourante] = useState<Simulation | null>(null)
+  const [simEpinglee, setSimEpinglee] = useState<Simulation | null>(null)
   useEffect(() => { apiPlan.dernier().then(setPlan).catch(() => setPlan(null)) }, [])
   const recharger = () => setRevision(n => n + 1)
   useEffect(() => {
@@ -49,8 +52,10 @@ export default function App() {
       {page === 'carte' && <CarteOperationnelle zones={zones.data} signalements={sig.data} scenarios={scenarios.data ?? []} scenario={scenario} choisir={choisir} recharger={recharger} plan={plan} surNouveauPlan={setPlan}/>}
       {page === 'file-laabal' && <FileLaabal signalements={sig.data} revision={revision} recharger={recharger}/>}
       {(page === 'scenarios' || page === 'comparaison') && <Parametres scenario={scenario} scenarios={scenarios.data ?? []} comparer={page === 'comparaison'} revision={revision}/>}
-      {page === 'plan-arrondissement' && (zones.data && sig.data ? <Rapports zones={zones.data} signalements={sig.data} scenario={scenario}/> : <Etat loading={!erreur} error={zones.error || sig.error}/>)}
+      {page === 'plan-arrondissement' && (zones.data && sig.data ? <Rapports zones={zones.data} signalements={sig.data} scenario={scenario} plan={plan}/> : <Etat loading={!erreur} error={zones.error || sig.error}/>)}
       {page === 'journal' && <Journal revision={revision}/>}
+      {page === 'simulation' && <SimulationPage plan={plan} scenarios={scenarios.data ?? []} courante={simCourante}
+        epinglee={simEpinglee} setCourante={setSimCourante} setEpinglee={setSimEpinglee}/>}
     </main>
   </div>
 }
