@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Iterator
-
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import reports
 from .config import Settings, load_settings
-from .db import connect, init_db, now_ms
+from .db import init_db, now_ms
+from .errors import install_error_handlers
+from .zone import load_zone
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -19,6 +20,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Laabal – Signaler", version="1.0.0")
     app.state.settings = settings
+    app.state.zone = load_zone(settings.zone_file)
 
     if settings.cors_origins:
         app.add_middleware(
@@ -30,17 +32,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             max_age=600,
         )
 
+    install_error_handlers(app)
+    app.include_router(reports.router)
+
     @app.get("/api/health")
     def health() -> dict:
         return {"status": "ok", "time": now_ms()}
 
     return app
-
-
-def get_conn(request: Request) -> Iterator:
-    """Dépendance FastAPI : une connexion SQLite par requête."""
-    conn = connect(request.app.state.settings.db_path)
-    try:
-        yield conn
-    finally:
-        conn.close()
