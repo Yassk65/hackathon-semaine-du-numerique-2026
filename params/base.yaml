@@ -101,6 +101,7 @@ signalements:
   max_par_appareil_heure: 20
 
 optimisation:
+  algorithme: graphes   # graphes : Dijkstra + p-médiane (Teitz-Bart) + Clarke-Wright/2-opt/Or-opt ; ortools : CP-SAT + Routing
   duree_max_s: 15   # budget des solveurs ; le recalcul complet doit rester < 30 s
   penalite_changement: 500
   paralleliser: true

@@ -11,6 +11,7 @@ import { Rapports } from './Rapports'
 import { Comptes } from './Comptes'
 import { ImportIntelligent } from './ImportIntelligent'
 import { ScenarioDashboardPage } from './features/scenarios/ScenarioDashboardPage'
+import { FlotteCouts } from './features/flotte/FlotteCouts'
 import { LIBELLES_ROLES, seDeconnecter, usePeut, useSession } from './session'
 import { Etat, Icon, lib, useResource } from './ui'
 import './App.css'
@@ -21,7 +22,7 @@ const navigation = [
   ['import-ia','upload','Import intelligent','Terrain'],
   ['tournees','camion','Tournées de collecte','Planification'], ['impact','scenarios','Tester une panne','Planification'],
   ['simulation','simulation','Simuler la collecte','Planification'], ['comparer-scenarios','comparaison','Comparer des scénarios','Planification'],
-  ['scenarios','scenarios','Paramètres des scénarios','Planification'],
+  ['flotte-couts','camion','Flotte et coûts','Planification'], ['scenarios','scenarios','Paramètres des scénarios','Planification'],
   ['plan-arrondissement','rapports','Plans par arrondissement','Suivi'], ['journal','journal','Journal des rejets','Suivi'],
 ] as const
 function pageActive() {
@@ -101,6 +102,7 @@ export default function App() {
       {page === 'plan-arrondissement' && (zones.data && sig.data ? <Rapports zones={zones.data} signalements={sig.data} scenario={scenario} plan={plan}/> : <Etat loading={!erreur} error={zones.error || sig.error}/>)}
       {page === 'journal' && <Journal revision={revision}/>}
       {page === 'comparer-scenarios' && <ScenarioDashboardPage />}
+      {page === 'flotte-couts' && <FlotteCouts />}
       {page === 'import-ia' && <ImportIntelligent recharger={recharger} />}
       {page === 'comptes' && (admin ? <Comptes /> : <p className="notice error">Page réservée à l’administration.</p>)}
       {page === 'simulation' && <SimulationPage plan={plan} scenarios={scenarios.data ?? []} courante={simCourante}

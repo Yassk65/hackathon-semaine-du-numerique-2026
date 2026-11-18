@@ -148,6 +148,7 @@
 
 | Paramètre | Valeur | Unité | Statut | Source | Description |
 |---|---|---|---|---|---|
+| `optimisation.algorithme` | graphes | - | provisoire | Choix de l'équipe (réglage technique) | « graphes » : Dijkstra + p-médiane de Teitz-Bart + Clarke-Wright/2-opt/Or-opt… |
 | `optimisation.duree_max_s` | 15.0 | s | provisoire | Choix de l'équipe (réglage technique) | Temps de calcul maximal par arrondissement. |
 | `optimisation.penalite_changement` | 500.0 | m équivalents | provisoire | Choix de l'équipe (réglage technique) | Coût ajouté pour chaque point ou affectation modifié par rapport au plan préc… |
 | `optimisation.paralleliser` | true | - | provisoire | Choix de l'équipe (réglage technique) | Résoudre les arrondissements en parallèle. |

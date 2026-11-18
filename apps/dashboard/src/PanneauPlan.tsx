@@ -71,6 +71,17 @@ export function PanneauPlan({ plan, scenario, recalculer, enCours, nbEvenements,
           <span>/ mois · budget {millions(i.budget_mensuel_fcfa)}</span></div>
       </div>
 
+      {i.cout_fixe_j_fcfa !== undefined && <div className="cout-detail">
+        <div className="between"><strong>Coût du jour : {nombre(i.cout_j_fcfa)} FCFA</strong>
+          <a href="#flotte-couts">Modifier les coûts</a></div>
+        <ul>
+          <li><span>Coûts fixes des camions engagés (équipage, amortissement)</span><b>{nombre(i.cout_fixe_j_fcfa)} FCFA</b></li>
+          <li><span>Coûts kilométriques ({nombre(Math.round(i.km_j))} km : carburant, entretien)</span><b>{nombre(i.cout_km_j_fcfa ?? 0)} FCFA</b></li>
+          <li><span>Soit par tonne collectée</span><b>{i.cout_par_tonne_fcfa ? nombre(i.cout_par_tonne_fcfa) + ' FCFA' : '—'}</b></li>
+        </ul>
+        <small>Tarifs = hypothèses de la page « Flotte et coûts » tant qu'ils ne sont pas confirmés par la mairie.</small>
+      </div>}
+
       {plan.difference && <p className="note">Par rapport au plan n°{plan.difference.plan_precedent} :
         <b> {plan.difference.conserves}</b> points conservés, <b>{plan.difference.ajoutes}</b> ajoutés,
         <b> {plan.difference.retires}</b> retirés.</p>}

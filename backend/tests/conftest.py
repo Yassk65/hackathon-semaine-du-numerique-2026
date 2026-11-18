@@ -4,6 +4,8 @@ import os
 
 # Les tests historiques appellent l'API sans compte ; tests/test_auth.py active l'authentification explicitement.
 os.environ.setdefault("OUAGA_AUTH", "0")
+# Les tests partent des hypothèses de base.yaml, sans les réglages saisis par la mairie (reproductibilité).
+os.environ.setdefault("OUAGA_REGLAGES", "0")
 
 from datetime import UTC, datetime
 

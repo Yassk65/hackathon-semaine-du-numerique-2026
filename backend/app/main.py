@@ -32,6 +32,15 @@ from app.plan import calcul as plan_calcul
 LOT_MAX = 500
 
 
+class DemandeReglages(BaseModel):
+    """Réglages saisis par la mairie (flotte, coûts, budget) ; validés en entier avant écriture."""
+
+    flotte: dict = Field(default_factory=dict)
+    budget: dict = Field(default_factory=dict)
+    confirmes: list[str] = Field(default_factory=list)
+    motif: str = ""
+
+
 class DemandeConnexion(BaseModel):
     identifiant: str = Field(..., min_length=1, max_length=40)
     mot_de_passe: str = Field(..., min_length=1, max_length=200)
@@ -381,6 +390,34 @@ def create_app(
         plan["id"] = plan_calcul.enregistrer(cx, plan)
         return plan
 
+    @app.post("/api/plan/comparer-algorithmes")
+    def comparer_algorithmes(demande: DemandePlan) -> dict:
+        """Même scénario, deux optimiseurs : algorithmes de graphes explicites vs OR-Tools. Rien n'est enregistré."""
+        if not verrou_plan.acquire(blocking=False):
+            raise HTTPException(409, "Un recalcul est déjà en cours")
+        try:
+            resultats = []
+            for algo in ("graphes", "ortools"):
+                s = {**(demande.surcharges or {})}
+                s["optimisation"] = {**s.get("optimisation", {}), "algorithme": algo}
+                try:
+                    p = charger(demande.scenario, s)
+                except ErreurParametres as e:
+                    raise HTTPException(422, str(e)) from e
+                plan = plan_calcul.calculer(p, demande.scenario, cx, precedent=plan_calcul.dernier(cx),
+                                            reseau_=_reseau_app())
+                k = plan["indicateurs"]
+                resultats.append({
+                    "algorithme": algo, "duree_s": plan["duree_s"], "solveurs": plan["solveurs"],
+                    "controles_ok": sum(c["ok"] for c in plan["controles"]), "controles": len(plan["controles"]),
+                    "non_servis": len(plan["non_servis"]),
+                    **{c: k.get(c) for c in ("collecte_t_j", "couverture_precollecte", "points", "camions_utilises_max",
+                                             "km_j", "cout_j_fcfa", "cout_par_tonne_fcfa")},
+                })
+            return {"scenario": demande.scenario, "resultats": resultats}
+        finally:
+            verrou_plan.release()
+
     def _reseau_app():
         return app.state.reseau if getattr(app.state, "reseau", None) is not None else plan_calcul.reseau()
 
@@ -652,6 +689,48 @@ def create_app(
             return charger(scenario).model_dump(mode="json")
         except ErreurParametres as e:
             raise HTTPException(422, str(e)) from e
+
+    # ------------------------------------------------------------------ réglages de la mairie (flotte, coûts, budget)
+
+    def _vue_reglages() -> dict:
+        from app.params import reglages as rg
+
+        def extrait(brut: dict) -> dict:
+            return rg._extraire(brut)
+
+        hypotheses = extrait(dict_effectif(avec_reglages=False))
+        effectif = charger()
+        valeurs = extrait(effectif.model_dump(mode="json"))
+        lignes = {l["chemin"]: l for l in pdocs.inventaire(effectif)
+                  if l["chemin"].split(".")[0] in rg.SECTIONS}
+        return {"valeurs": valeurs, "hypotheses": hypotheses, "confirmes": list(effectif.meta.confirmes),
+                "confirmables": list(rg.CONFIRMABLES), "modifie": bool(rg.lire()),
+                "champs": {c: {k: l[k] for k in ("unite", "source", "statut", "description")} for c, l in lignes.items()},
+                "historique": rg.journal()}
+
+    @app.get("/api/parametres/reglages")
+    def lire_reglages() -> dict:
+        return _vue_reglages()
+
+    @app.put("/api/parametres/reglages")
+    def ecrire_reglages(demande: DemandeReglages, request: Request) -> dict:
+        from app.params import reglages as rg
+
+        u = getattr(request.state, "utilisateur", None) or {}
+        try:
+            rg.enregistrer({"flotte": demande.flotte, "budget": demande.budget}, demande.confirmes,
+                           u.get("nom") or u.get("identifiant") or "anonyme", demande.motif)
+        except ErreurParametres as e:
+            raise HTTPException(422, str(e)) from e
+        return _vue_reglages()
+
+    @app.delete("/api/parametres/reglages")
+    def reinitialiser_reglages(request: Request, motif: str = "") -> dict:
+        from app.params import reglages as rg
+
+        u = getattr(request.state, "utilisateur", None) or {}
+        rg.reinitialiser(u.get("nom") or u.get("identifiant") or "anonyme", motif)
+        return _vue_reglages()
 
     @app.get("/api/parametres/brut")
     def parametres_bruts(scenario: str | None = None) -> dict:

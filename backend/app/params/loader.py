@@ -64,9 +64,19 @@ def dict_effectif(
     scenario: str | None = None,
     surcharges: dict[str, Any] | None = None,
     params_dir: Path | None = None,
+    avec_reglages: bool = True,
+    reglages: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """base.yaml → réglages de la mairie (params/reglages_mairie.yaml) → scénario → surcharges à chaud."""
+    defaut = params_dir is None
     params_dir = params_dir or config.PARAMS_DIR
     effectif = _lire(params_dir / "base.yaml")
+    if defaut and avec_reglages:
+        from app.params import reglages as rg
+
+        r = reglages if reglages is not None else rg.lire()
+        if r:
+            effectif = fusion(effectif, r)
     if scenario:
         effectif = fusion(effectif, _scenario_brut(scenario, params_dir / "scenarios"))
     if surcharges:
@@ -78,11 +88,12 @@ def charger(
     scenario: str | None = None,
     surcharges: dict[str, Any] | None = None,
     params_dir: Path | None = None,
+    reglages: dict[str, Any] | None = None,
 ) -> Parametres:
     """Paramètres effectifs validés. Lève une erreur lisible si une valeur est invalide."""
     from pydantic import ValidationError
 
-    brut = dict_effectif(scenario, surcharges, params_dir)
+    brut = dict_effectif(scenario, surcharges, params_dir, reglages=reglages)
     try:
         return Parametres.model_validate(brut)
     except ValidationError as e:

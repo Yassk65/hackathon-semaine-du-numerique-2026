@@ -83,8 +83,8 @@ export function CarteOperationnelle({ incident, base, evts, setEvts, zones, sign
   const [limites, setLimites] = useState(true)
   const contours = useMemo(() => limites ? zone ? {type:'FeatureCollection' as const,features:[zone]} : zones ?? null : null,
     [limites,zone,zones])
-  // « Tester une panne » : le panneau des paramètres est ouvert d'emblée.
-  const [ouvert, setOuvert] = useState(incident)
+  // Panneau des paramètres (flotte, pannes, pluies, budget…) ouvert d'emblée : les réglages doivent se voir.
+  const [ouvert, setOuvert] = useState(true)
   const [thermique, setThermique] = useState(false)
   const [archives, setArchives] = useState(false)
   const [ids, setIds] = useState<string[]>([])
@@ -188,7 +188,7 @@ export function CarteOperationnelle({ incident, base, evts, setEvts, zones, sign
         <button className="primary wide" disabled={busy || !peutImporter} title={peutImporter ? undefined : reserveA('importer')} onClick={() => input.current?.click()}><Icon name="upload" />{busy ? 'Import en cours…' : 'Importer un GeoJSON'}</button>
         {bilan && <p className="notice" role="status">{bilan}</p>}
         <PanneauEvenements base={base} evenements={evts} changer={setEvts} mode={mode} choisirMode={setMode}
-          message={messageEvt} enAttente={enAttente} />
+          message={messageEvt} enAttente={enAttente} scenario={scenario} />
         <PanneauPlan plan={plan} scenario={scenario} recalculer={suivi.relancer} enCours={!!suivi.message && !suivi.erreur} nbEvenements={nEvts} evenementsEnAttente={enAttente} jour={jour}
           choisirJour={setJour} couches={couches} changerCouches={setCouches} />
         <PanneauIA plan={plan} surNouveauPlan={p => { setJour(0); surNouveauPlan(p) }} />

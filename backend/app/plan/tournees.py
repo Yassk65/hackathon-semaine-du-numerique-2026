@@ -281,14 +281,32 @@ def planifier_jour(
     if not visites:
         return ResultatJour(jour, "aucun", [], [], 0.0)
     sites = _sites(params, reseau, visites, camions)
-    temps = _matrice(sites, reseau, params)
+    temps = _matrice(sites, reseau, params)  # Dijkstra sur le graphe des camions (saison, routes barrées)
     routes = _glouton(sites, camions, temps, params)
     solveur = "glouton"
+    if params.optimisation.algorithme == "graphes":
+        from app.plan.graphes import tournees_graphes
+
+        svc = [_service_s(s, params) for s in sites]
+        par_graphe = tournees_graphes(sites, camions, temps, params, svc,
+                                      {"visite": VISITE, "vidage": VIDAGE, "fin": FIN})
+        # On garde la meilleure des deux : d'abord le tonnage servi, puis le temps total roulé.
+        def bilan(rs):
+            servi = sum(sites[n].charge_kg for r in rs for n, _ in r if sites[n].nature == VISITE)
+            return (servi, -sum(r[-1][1] for r in rs))
+
+        if bilan(par_graphe) >= bilan(routes):
+            routes, solveur = par_graphe, "graphes (Clarke-Wright + 2-opt + Or-opt)"
+        return _resultat(jour, solveur, sites, camions, routes, visites, t0)
     if duree_max_s > 0:
         ameliorees = _ortools(sites, camions, temps, params, duree_max_s, initiales=routes)
         if ameliorees is not None:
             routes, solveur = ameliorees, "or-tools"
+    return _resultat(jour, solveur, sites, camions, routes, visites, t0)
 
+
+def _resultat(jour: int, solveur: str, sites: list[Site], camions: list[Camion], routes, visites: list[Visite],
+              t0: float) -> ResultatJour:
     tournees: list[Tournee] = []
     servis: dict[str, float] = {}
     for c, seq in zip(camions, routes, strict=True):

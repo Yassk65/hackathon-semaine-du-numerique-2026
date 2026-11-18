@@ -91,11 +91,35 @@ Tous les signalements (PWA, imports GeoJSON, CSV ou Excel via l'import intellige
 
 ## 7. Plan de gestion
 
+**Modélisation en théorie des graphes.** Le réseau routier OSM est un graphe G = (V, E) d'environ 84 000 sommets (carrefours). Deux pondérations : le graphe des **charrettes** (non orienté, poids = longueur en m) et celui des **camions** (orienté pour les sens uniques, poids = temps de parcours selon la saison, les arêtes barrées étant retirées). Par défaut (`optimisation.algorithme: graphes`), le plan n'utilise que des algorithmes de graphes explicites (`backend/app/plan/graphes.py`) :
+
+| Étape | Algorithme | Rôle |
+|---|---|---|
+| Distances | **Dijkstra** multi-sources à rayon borné (portée des charrettes) ; Dijkstra entre arrêts des camions | distance réseau maille → point ; matrice des temps des tournées |
+| Connexité | **Composantes fortement connexes** | sommets isolés par les routes barrées ou les pluies |
+| Points de regroupement | **p-médiane capacitée** : glouton d'ajout puis **substitution de sommets de Teitz & Bart** (2 passes) | minimiser la distance réseau pondérée par le volume, sous capacité, points imposés et stabilité |
+| Voyages des camions | **Économies de Clarke & Wright** autour du CTVD, voyages lourds réservés aux grands camions | regrouper les arrêts en voyages pleins |
+| Amélioration | **2-opt**, **Or-opt** (intra-voyage) et **relocate** (inter-voyages) | raccourcir chaque voyage, supprimer des allers-retours au CTVD |
+| Affectation | **First-fit decreasing** (bin packing sur 8 h) | répartir les voyages entre camions disponibles |
+
+Les recherches locales s'arrêtent après un nombre **fixe** de passes : même entrée ⇒ même plan. OR-Tools (CP-SAT et Routing) reste disponible pour comparaison (`optimisation.algorithme: ortools`, bouton « Comparer les deux algorithmes » du tableau de bord). Sur la base de démonstration, même scénario de référence :
+
+| Indicateur | Théorie des graphes | OR-Tools |
+|---|---:|---:|
+| Collecte planifiée (t/j) | **620,8** | 618,5 |
+| Couverture de la pré-collecte | **94,8 %** | 94,5 % |
+| Kilomètres par jour | **2 592** | 2 690 |
+| Coût par tonne (FCFA) | **5 871** | 6 268 |
+| Camions utilisés | **26** | 27 |
+| Temps de calcul | 22,6 s | 20,3 s |
+
+Étapes du calcul :
+
 1. **Demande** par maille de 300 m (section 4), avec la part pré-collectée selon le taux d'abonnement (40 % par hypothèse).
 2. **Candidats** : emplacements accessibles aux camions sur le graphe routier, espacés de 400 m ; candidats supplémentaires par **clustering** (HDBSCAN puis K-moyennes contraintes) dans un quartier ajouté.
-3. **Placement** des points de regroupement : couverture et p-médiane sous contraintes de capacité (30 m³) et de portée des charrettes (1,5 km), par arrondissement, OR-Tools CP-SAT à durée limitée avec **repli glouton + amélioration locale**.
+3. **Placement** des points de regroupement : p-médiane sous contraintes de capacité (30 m³) et de portée des charrettes (1,5 km **sur le réseau**), par arrondissement — Teitz & Bart sur les distances Dijkstra (ou CP-SAT en mode OR-Tools), amorcé par un glouton qui sert aussi de repli.
 4. **Calendrier** de vidage (tous les 2 jours) équilibré entre les jours du cycle.
-5. **Tournées** : problème de tournées avec capacités et voyages multiples vers le CTVD, OR-Tools Routing à durée limitée et démarrage à chaud, repli plus proche voisin + 2-opt. Les routes barrées sur la carte sont retirées du graphe ; en saison des pluies, **toutes les voies ralentissent** (−20 % par défaut, réglable) et les voies non revêtues sont en plus pénalisées (×3, réglable) ou déclarées impraticables.
+5. **Tournées** : problème de tournées avec capacités et voyages multiples vers le CTVD — Clarke & Wright + 2-opt + Or-opt + relocate (ou OR-Tools Routing en mode comparaison) ; le meilleur des deux entre ce résultat et le repli « plus proche voisin + vidage quand plein » est retenu. Les routes barrées sur la carte sont retirées du graphe ; en saison des pluies, **toutes les voies ralentissent** (−20 % par défaut, réglable) et les voies non revêtues sont en plus pénalisées (×3, réglable) ou déclarées impraticables.
    - **Points ajoutés par l'opérateur** : un point de regroupement placé à la main sur la carte est **imposé** au placement (CP-SAT et repli glouton) ; la demande et les tournées se réorganisent autour de lui.
 6. **Stabilité** : pénalité de changement par rapport au plan précédent, différence avant/après affichée (points conservés, ajoutés, retirés).
 7. **Contrôles de cohérence** après chaque calcul : capacités des points et des camions, aucun camion en panne affecté, aucun tronçon fermé emprunté (vérifié a posteriori sur les arcs parcourus), durée de travail, budget mensuel, temps de calcul < 30 s, et **besoins non servis listés avec leur raison** (le plan reste exécutable quand les moyens manquent).

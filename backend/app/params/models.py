@@ -317,6 +317,11 @@ class Signalements(Strict):
 
 
 class Optimisation(Strict):
+    algorithme: Literal["graphes", "ortools"] = P(
+        unite="-", source=SRC_EQUIPE,
+        description="« graphes » : Dijkstra + p-médiane de Teitz-Bart + Clarke-Wright/2-opt/Or-opt (algorithmes "
+                    "explicites) ; « ortools » : CP-SAT et OR-Tools Routing (comparaison).",
+    )
     duree_max_s: float = P(unite="s", source=SRC_EQUIPE, description="Temps de calcul maximal par arrondissement.", ge=0)
     penalite_changement: float = P(
         unite="m équivalents", source=SRC_EQUIPE,

@@ -75,6 +75,8 @@ REGLES: list[tuple[set[str], str, set[str]]] = [
     ({"POST"}, r"/api/import(/intelligent)?", {"laabal", "mairie", "admin"}),
     ({"POST"}, r"/api/import/intelligent/vider", {"mairie", "admin"}),
     ({"POST"}, r"/api/plan/calculer", {"mairie", "admin"}),
+    ({"POST"}, r"/api/plan/comparer-algorithmes", {"mairie", "admin"}),
+    ({"PUT", "DELETE"}, r"/api/parametres/reglages", {"mairie", "admin"}),
     ({"POST"}, r"/api/pont-pwa/synchroniser", {"mairie", "admin"}),
     ({"POST"}, r"/api/ia/prediction/entrainer", {"mairie", "admin"}),
     ({"POST"}, r"/api/ia/bandit/entrainer", {"mairie", "admin"}),

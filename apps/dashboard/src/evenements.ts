@@ -1,5 +1,5 @@
 import type { FeatureCollection } from 'geojson'
-import type { ParametresBase, PointAjoute, QuartierAjoute, Troncon } from './api'
+import type { AlgorithmeOptimisation, ParametresBase, PointAjoute, QuartierAjoute, Troncon } from './api'
 
 /** Événements saisis en direct par le jury, appliqués au prochain recalcul (surcharges du scénario). */
 export interface Evenements {
@@ -14,6 +14,7 @@ export interface Evenements {
   routes: Troncon[]
   quartiers: QuartierAjoute[]
   points?: PointAjoute[] // points de regroupement ajoutés sur la carte (toujours ouverts)
+  algorithme?: AlgorithmeOptimisation // optimiseur : algorithmes de graphes explicites ou OR-Tools
   brouillon: [number, number][] // sommets du quartier en cours de dessin
   budgetMfcfa: number | null
   nbMax: number | null
@@ -31,6 +32,7 @@ export function nombreEvenements(e: Evenements, base: ParametresBase | null): nu
     + Object.keys(e.flotte ?? {}).length + (e.saison && e.saison !== base?.reseau.saison ? 1 : 0)
     + (e.fermerNonRevetu !== null && e.fermerNonRevetu !== base?.reseau.fermer_non_revetu_pluies ? 1 : 0)
     + Number(e.vitessePluiesPct !== undefined) + Number(e.penalitePluies !== undefined)
+    + Number(!!e.algorithme && e.algorithme !== (base?.optimisation?.algorithme ?? 'graphes'))
     + e.routes.length + e.quartiers.length + (e.points?.length ?? 0)
     + Number(e.budgetMfcfa !== null) + (e.nbMax ? 1 : 0) + (e.vidageJours ? 1 : 0)
 }
@@ -63,6 +65,7 @@ export function surcharges(e: Evenements, base: ParametresBase | null): Record<s
   if (e.points?.length) points.existants = [...(base.points_regroupement.existants ?? []), ...e.points]
   if (Object.keys(points).length) s.points_regroupement = points
   if (e.vidageJours) s.frequences = { vidage_points_jours: e.vidageJours }
+  if (e.algorithme && e.algorithme !== (base.optimisation?.algorithme ?? 'graphes')) s.optimisation = { algorithme: e.algorithme }
   return s
 }
 

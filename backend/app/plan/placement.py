@@ -4,8 +4,11 @@ Par arrondissement (résolus en parallèle) :
     min  Σ vol_i · d_ij · x_ij  +  P_ns · Σ vol_i · (1 − Σ_j x_ij)  +  P_chg · Σ_{j nouveau} y_j
     s.c. Σ_j x_ij ≤ 1 ;  x_ij ≤ y_j ;  Σ_i vol_i x_ij ≤ cap · y_j ;  Σ_j y_j ≤ K_zone
          x_ij n'existe que si d_ij ≤ portée des charrettes.
-CP-SAT avec limite de temps, amorcé par une heuristique gloutonne qui sert aussi de REPLI.
-d_ij = distance à vol d'oiseau × facteur de détour (les charrettes passent partout).
+Deux algorithmes, au choix (`optimisation.algorithme`) :
+- « graphes » (défaut) : d_ij = plus court chemin sur le graphe routier (Dijkstra borné à la portée), puis
+  p-médiane capacitée par glouton d'ajout + substitution de sommets de Teitz & Bart (voir `plan/graphes.py`) ;
+- « ortools » : CP-SAT avec limite de temps, d_ij = distance à vol d'oiseau × facteur de détour.
+Les deux sont amorcés par une heuristique gloutonne qui sert aussi de REPLI.
 """
 
 from __future__ import annotations
@@ -185,11 +188,45 @@ def _resoudre_zone(nom: str, vol: np.ndarray, paires: list[tuple[int, int, float
                         time.perf_counter() - t0)
 
 
-def placer(params: Parametres, demande: Demande, cands: Candidats, duree_max_s: float | None = None) -> Placement:
+def _resoudre_zone_graphe(nom: str, vol: np.ndarray, paires: list[tuple[int, int, float]], cands: list[int],
+                          cap: float, k: int, precedent: set[int], params: Parametres, duree_max: float,
+                          imposes: set[int]) -> ResultatZone:
+    """p-médiane sur le graphe : glouton d'ajout (amorce) puis substitution de sommets de Teitz & Bart."""
+    import time
+
+    from app.plan.graphes import p_mediane
+
+    t0 = time.perf_counter()
+    k = max(k, len(imposes))
+    ouverts_g, affect_g = _glouton(vol, paires, cands, cap, k, precedent, imposes)
+    if not paires:
+        return ResultatZone(nom, "graphes (glouton)", ouverts_g, affect_g, k, time.perf_counter() - t0)
+    o = params.optimisation
+    p_chg = o.penalite_changement * float(vol.sum()) / max(k, 1) if precedent else 0.0
+    ouverts, affect, solveur = p_mediane(vol, paires, cands, cap, k, precedent, imposes, o.penalite_non_servi_m,
+                                         p_chg, max(duree_max, 0.3), initiaux=ouverts_g)
+    # Garde-fou : on ne rend jamais moins de volume servi que l'amorce gloutonne.
+    if sum(vol[i] for i in affect) + 1e-9 < sum(vol[i] for i in affect_g):
+        return ResultatZone(nom, "graphes (glouton)", ouverts_g, affect_g, k, time.perf_counter() - t0)
+    return ResultatZone(nom, solveur, ouverts, affect, k, time.perf_counter() - t0)
+
+
+def placer(params: Parametres, demande: Demande, cands: Candidats, duree_max_s: float | None = None,
+           reseau=None) -> Placement:
     o, pr = params.optimisation, params.points_regroupement
     cap = pr.capacite_m3 / params.frequences.vidage_points_jours  # m³/jour qu'un point peut absorber
     portee = params.precollecte.distance_max_km * 1000 / o.facteur_detour_precollecte
     duree = o.duree_max_s if duree_max_s is None else duree_max_s
+    par_graphe = o.algorithme == "graphes" and reseau is not None and cands.n > 0
+    if par_graphe:
+        from app.plan.graphes import paires_reseau
+
+        # Distances RÉSEAU (Dijkstra sur le graphe des charrettes), portée réelle sans facteur de détour.
+        paires_g, _ = paires_reseau(reseau, cands.noeud, demande.lon, demande.lat,
+                                    params.precollecte.distance_max_km * 1000)
+        par_maille_g: dict[int, list[tuple[int, float]]] = {}
+        for i, j, d in paires_g:
+            par_maille_g.setdefault(i, []).append((j, d))
 
     c = (float(np.mean(cands.lon)), float(np.mean(cands.lat))) if cands.n else (0.0, 0.0)
     proj = ProjectionLocale(*c)
@@ -217,6 +254,9 @@ def placer(params: Parametres, demande: Demande, cands: Candidats, duree_max_s: 
         cand_set = set(cand_z)
         paires = []
         for i in mailles:
+            if par_graphe:  # distance sur le graphe routier
+                paires.extend((locaux[int(i)], j, d) for j, d in par_maille_g.get(int(i), []) if j in cand_set)
+                continue
             for j in voisins[i]:
                 if j in cand_set:
                     d = math.hypot(mx[i] - cx[j], my[i] - cy[j]) * o.facteur_detour_precollecte
@@ -233,6 +273,9 @@ def placer(params: Parametres, demande: Demande, cands: Candidats, duree_max_s: 
 
     def lancer(t):
         z, mailles, v, paires, cand_z, prec, imposes = t
+        if par_graphe:
+            return mailles, _resoudre_zone_graphe(z, v, paires, cand_z, cap, k_zone[z], prec, params, duree_zone,
+                                                  imposes)
         return mailles, _resoudre_zone(z, v, paires, cand_z, cap, k_zone[z], prec, params, duree_zone, imposes)
 
     with ThreadPoolExecutor(max_workers=workers) as ex:
@@ -247,4 +290,7 @@ def placer(params: Parametres, demande: Demande, cands: Candidats, duree_max_s: 
     dist = np.full(demande.n, np.inf)
     ok = affectation >= 0
     dist[ok] = np.hypot(mx[ok] - cx[affectation[ok]], my[ok] - cy[affectation[ok]]) * o.facteur_detour_precollecte
+    if par_graphe:  # distance réelle sur le graphe pour les mailles servies
+        for i in np.flatnonzero(ok):
+            dist[i] = next((d for j, d in par_maille_g.get(int(i), []) if j == affectation[i]), dist[i])
     return Placement(np.asarray(sorted(set(ouverts)), dtype=np.int64), affectation, dist, [r for _, r in resultats])

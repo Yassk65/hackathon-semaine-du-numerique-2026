@@ -1,7 +1,7 @@
 import { reserveA, usePeut } from './session'
 import { useState } from 'react'
-import type { ParametresBase } from './api'
-import { AUCUN_EVENEMENT, type Evenements, nombreEvenements } from './evenements'
+import { apiEvenements, type ComparaisonAlgorithme, type ParametresBase } from './api'
+import { AUCUN_EVENEMENT, type Evenements, nombreEvenements, surcharges } from './evenements'
 import { lib, nombre } from './ui'
 
 export type ModeCarte = 'aucun' | 'route' | 'quartier' | 'point'
@@ -14,18 +14,28 @@ interface Props {
   choisirMode: (m: ModeCarte) => void
   message: string
   enAttente: boolean
+  scenario: string
 }
 
 /** Saisie des événements du jury : pannes, saison, routes fermées, quartier dessiné, valeurs clés. */
-export function PanneauEvenements({ base, evenements: e, changer, mode, choisirMode, message, enAttente }: Props) {
+export function PanneauEvenements({ base, evenements: e, changer, mode, choisirMode, message, enAttente, scenario }: Props) {
   const [nom, setNom] = useState('Nouveau quartier')
   const [population, setPopulation] = useState(15000)
+  const [comparaison, setComparaison] = useState<{ enCours: boolean; lignes?: ComparaisonAlgorithme[]; erreur?: string } | null>(null)
   const peutPlanifier = usePeut('planifier')
   const n = nombreEvenements(e, base)
   if (!base) return <section className="plan-panel"><h2>Événements en direct</h2><p className="note">Chargement des paramètres…</p></section>
 
   const saison = e.saison ?? base.reseau.saison
   const fermer = e.fermerNonRevetu ?? base.reseau.fermer_non_revetu_pluies
+  const algo = e.algorithme ?? base.optimisation?.algorithme ?? 'graphes'
+  async function comparer() {
+    setComparaison({ enCours: true })
+    try {
+      const r = await apiEvenements.comparerAlgorithmes(scenario, surcharges(e, base))
+      setComparaison({ enCours: false, lignes: r.resultats })
+    } catch (x) { setComparaison({ enCours: false, erreur: x instanceof Error ? x.message : String(x) }) }
+  }
   const vitesse = e.vitessePluiesPct ?? Math.round((base.reseau.baisse_vitesse_pluies ?? 0) * 100)
   const penalite = e.penalitePluies ?? base.reseau.penalite_non_revetu_pluies ?? 3
   function terminerQuartier() {
@@ -80,6 +90,31 @@ export function PanneauEvenements({ base, evenements: e, changer, mode, choisirM
         {r.revetu ? ' · revêtue' : ' · non revêtue'}</span>
         <button className="text-button" aria-label={`Rouvrir la voie ${r.way_id}`}
           onClick={() => changer({ ...e, routes: e.routes.filter(x => x.way_id !== r.way_id) })}>Rouvrir</button></div>)}
+    </div>
+
+    <div className="evt-bloc"><h3>Algorithme d'optimisation</h3>
+      <div className="segmented" role="group" aria-label="Algorithme d'optimisation">
+        {(['graphes', 'ortools'] as const).map(a => <button key={a} aria-pressed={algo === a} className={algo === a ? 'active' : ''}
+          onClick={() => changer({ ...e, algorithme: a })}>{a === 'graphes' ? 'Théorie des graphes' : 'OR-Tools'}</button>)}
+      </div>
+      <p className="note">{algo === 'graphes'
+        ? 'Dijkstra (distances réseau) · p-médiane de Teitz-Bart (points) · Clarke-Wright + 2-opt + Or-opt (tournées).'
+        : 'Solveurs Google OR-Tools : CP-SAT (points) et Routing avec recherche locale guidée (tournées).'}</p>
+      <button className="wide" disabled={!!comparaison && comparaison.enCours} onClick={() => void comparer()}>
+        {comparaison?.enCours ? 'Comparaison en cours… (≈ 40 s)' : 'Comparer les deux algorithmes'}</button>
+      {comparaison?.erreur && <p className="notice error">{comparaison.erreur}</p>}
+      {comparaison?.lignes && <table className="table-algos"><thead><tr><th></th>
+        {comparaison.lignes.map(l => <th key={l.algorithme}>{l.algorithme === 'graphes' ? 'Graphes' : 'OR-Tools'}</th>)}</tr></thead><tbody>
+        {([['Collecte (t/j)', (l: ComparaisonAlgorithme) => nombre(l.collecte_t_j)],
+          ['Couverture', (l: ComparaisonAlgorithme) => nombre(Math.round(l.couverture_precollecte * 1000) / 10) + ' %'],
+          ['Kilomètres / jour', (l: ComparaisonAlgorithme) => nombre(Math.round(l.km_j))],
+          ['Coût / tonne (FCFA)', (l: ComparaisonAlgorithme) => l.cout_par_tonne_fcfa ? nombre(l.cout_par_tonne_fcfa) : '—'],
+          ['Camions utilisés', (l: ComparaisonAlgorithme) => String(l.camions_utilises_max)],
+          ['Besoins non servis', (l: ComparaisonAlgorithme) => String(l.non_servis)],
+          ['Contrôles verts', (l: ComparaisonAlgorithme) => `${l.controles_ok}/${l.controles}`],
+          ['Temps de calcul', (l: ComparaisonAlgorithme) => nombre(l.duree_s) + ' s']] as const).map(([titre, f]) =>
+          <tr key={titre}><td>{titre}</td>{comparaison.lignes!.map(l => <td key={l.algorithme}>{f(l)}</td>)}</tr>)}
+      </tbody></table>}
     </div>
 
     <div className="evt-bloc"><h3>Points de regroupement</h3>

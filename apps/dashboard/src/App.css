@@ -435,3 +435,8 @@ main { display: flex; flex-direction: column; min-width: 0; overflow: auto; }
 .legende-flotte li { display:flex; align-items:center; gap:5px; }
 .legende-flotte i { width:12px; height:12px; border-radius:50%; display:inline-block; }
 .legende-flotte small { color:#64748b; }
+
+/* Comparaison des algorithmes d'optimisation (graphes / OR-Tools). */
+.table-algos { width:100%; border-collapse:collapse; font-size:12px; margin-top:8px; }
+.table-algos th, .table-algos td { border-bottom:1px solid #e0e6e2; padding:4px 6px; text-align:right; white-space:nowrap; }
+.table-algos td:first-child, .table-algos th:first-child { text-align:left; }

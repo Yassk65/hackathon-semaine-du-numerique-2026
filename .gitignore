@@ -42,3 +42,6 @@ data/comptes_demo.txt
 
 # Pont vers la PWA déployée : URL + clé partagée (secret)
 data/pont_pwa.env
+
+# Historique local des réglages saisis depuis le tableau de bord
+data/journal_parametres.jsonl

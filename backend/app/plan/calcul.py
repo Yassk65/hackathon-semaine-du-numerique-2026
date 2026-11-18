@@ -115,7 +115,7 @@ def calculer(
     cands, isoles = cd.generer(params, r, per, precedents=prec_points, supplementaires=supplementaires)
     t = top("candidats", t)
 
-    pl = pm.placer(params, dem, cands, duree_max_s=budget * PART_PLACEMENT)
+    pl = pm.placer(params, dem, cands, duree_max_s=budget * PART_PLACEMENT, reseau=r)
     t = top("placement", t)
 
     # ---------------------------------------------------------------- points ouverts et calendrier
@@ -196,6 +196,8 @@ def calculer(
     # ---------------------------------------------------------------- indicateurs
     tournees = [tt for jr in jours for tt in jr.tournees]
     cout_jour = sum(tt.cout_fcfa for tt in tournees) / n_jours
+    cout_fixe_jour = sum(tt.camion.cout_jour_fcfa for tt in tournees) / n_jours  # équipages, amortissement
+    cout_km_jour = sum(tt.km * tt.camion.cout_km_fcfa for tt in tournees) / n_jours  # carburant, entretien
     km_jour = sum(tt.km for tt in tournees) / n_jours
     collecte_t_jour = sum(tt.charge_t for tt in tournees) / n_jours
     cout_mensuel = cout_jour * 30
@@ -210,6 +212,7 @@ def calculer(
         "camions_disponibles": len(tr.camions_disponibles(params)),
         "camions_utilises_max": max((len(jr.tournees) for jr in jours), default=0),
         "km_j": round(km_jour, 1), "cout_j_fcfa": round(cout_jour), "cout_mensuel_fcfa": round(cout_mensuel),
+        "cout_fixe_j_fcfa": round(cout_fixe_jour), "cout_km_j_fcfa": round(cout_km_jour),
         "budget_mensuel_fcfa": params.budget.mensuel_fcfa,
         "cout_par_tonne_fcfa": round(cout_jour / collecte_t_jour) if collecte_t_jour else None,
         "depotoirs_confirmes": len(depotoirs),

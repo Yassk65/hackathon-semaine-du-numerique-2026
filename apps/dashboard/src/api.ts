@@ -152,6 +152,8 @@ export interface Indicateurs {
   camions_utilises_max: number
   km_j: number
   cout_j_fcfa: number
+  cout_fixe_j_fcfa?: number
+  cout_km_j_fcfa?: number
   cout_mensuel_fcfa: number
   budget_mensuel_fcfa: number
   cout_par_tonne_fcfa: number | null
@@ -333,6 +335,13 @@ export interface ParametresBase {
   budget: { mensuel_fcfa: number }
   points_regroupement: { nb_max: number; existants: PointAjoute[] }
   frequences: { vidage_points_jours: number }
+  optimisation?: { algorithme: AlgorithmeOptimisation }
+}
+export type AlgorithmeOptimisation = 'graphes' | 'ortools'
+export interface ComparaisonAlgorithme {
+  algorithme: AlgorithmeOptimisation; duree_s: number; solveurs: { placement: string[]; tournees: string[] }
+  controles_ok: number; controles: number; non_servis: number; collecte_t_j: number; couverture_precollecte: number
+  points: number; camions_utilises_max: number; km_j: number; cout_j_fcfa: number; cout_par_tonne_fcfa: number | null
 }
 /** Point de regroupement imposé (en service ou ajouté par l'opérateur sur la carte). */
 export interface PointAjoute { nom: string; lon: number; lat: number; note?: string }
@@ -349,6 +358,10 @@ export interface Troncon {
 export const apiEvenements = {
   parametres: (scenario: string) => get<ParametresBase>(`/api/parametres?scenario=${encodeURIComponent(scenario)}`),
   troncon: (lon: number, lat: number) => get<Troncon>(`/api/reseau/troncon?lon=${lon}&lat=${lat}`),
+  comparerAlgorithmes: (scenario: string, surcharges: Record<string, unknown>) =>
+    get<{ scenario: string; resultats: ComparaisonAlgorithme[] }>('/api/plan/comparer-algorithmes', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario, surcharges: Object.keys(surcharges).length ? surcharges : null }) }),
   calculer: (scenario: string, surcharges: Record<string, unknown>) => get<Plan>('/api/plan/calculer', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ scenario, surcharges: Object.keys(surcharges).length ? surcharges : null }),
