@@ -4,7 +4,7 @@
 
 Le Blueprint `render.yaml` à la racine du dépôt construit la PWA et son API dans le même service HTTPS. Le téléphone utilise l’adresse publique du service. Le point de contrôle est `/api/health`.
 
-La configuration prévoit une instance Starter et un disque persistant de 1 Go pour la base SQLite et les photos. La première installation démarre avec une base vide. Dans le Shell du service, créer le premier compte terrain avec `python scripts/create_agent.py create --username terrain --display-name "Équipe terrain"`. Le script demande le mot de passe.
+Le service utilise Render Free pour les démonstrations. À chaque démarrage avec une base vide, il crée le compte `terrain` avec le mot de passe généré dans la variable privée Render `FIELD_AGENT_PASSWORD`. Les signalements, les décisions et les photos stockés sur cette instance sont effacés lors des mises en veille, redémarrages et redéploiements. Utiliser des données de test. Pour une collecte réelle, connecter un stockage persistant avant l'ouverture aux agents.
 
 Pour relier le tableau de bord municipal, renseigner le secret Render `PONT_CLE` avec la valeur privée de `OUAGA_PWA_CLE` utilisée par le tableau de bord. Dans `data/pont_pwa.env` côté mairie, définir `OUAGA_PWA_URL` avec l’origine HTTPS Render, sans suffixe `/api`. Le pont échange les signalements, leurs photos et les décisions de vérification.
 
