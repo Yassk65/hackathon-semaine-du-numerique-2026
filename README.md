@@ -12,12 +12,24 @@ tournées), simulation multi-acteurs et comparaison de scénarios.
 - **Contrat PWA ↔ API** : [docs/CONTRAT_PWA_API.md](docs/CONTRAT_PWA_API.md)
 - Paramètres documentés : [params/SCHEMA.md](params/SCHEMA.md) (généré à partir de [params/base.yaml](params/base.yaml))
 
+## Rapport de gestion
+
+Le [rapport de gestion de Ouagadougou](docs/rapport/RAPPORT.md) s’ouvre sur une synthèse de la collecte simulée sur 90 jours. Il compare la référence, la crise combinée et la saison des pluies, puis détaille les besoins non servis et les tournées de Baskuy. Le tableau distingue la collecte planifiée par jour de la collecte totale simulée. L’intervalle P10–P90 résume la dispersion des tirages.
+
+Pour régénérer le rapport et ses deux figures SVG, utiliser l’environnement du backend avec le réseau routier local et les dépendances de planification et de simulation. Depuis `backend/` sous Windows :
+
+```powershell
+.venv\Scripts\python -m app.rapport
+```
+
+Pour limiter la comparaison, ajouter par exemple `--scenarios reference,saison_pluies`. Les identifiants correspondent aux noms des fichiers de [scénarios](params/scenarios). Le générateur écrit le Markdown et les figures dans `docs/rapport/`.
+
 ## Démarrer en local (Windows)
 
 ```powershell
 cd backend
 python -m venv .venv
-.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pip install -e ".[dev,geo,optim,sim,ia]"
 .venv\Scripts\python -m app.synth          # données synthétiques et pièges
 .venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 ```
@@ -62,6 +74,8 @@ Les tests vérifient notamment :
 | `python -m app.params.docs` | Régénère `params/SCHEMA.md` |
 | `python -m app.ingest.export_schema` | Régénère `docs/contrat/*.schema.json` |
 | `python -m app.synth` | Régénère les données synthétiques et les pièges (dates relatives à maintenant) |
+| `python -m app.export` | Génère les [exports de données ouvertes](docs/DONNEES_OUVERTES.md) dans `data/open/` |
+| `python -m app.ai.prediction` | Évalue la [prédiction à 30 jours](docs/IA_PREDICTION.md) et conserve le repli par densité si les observations sont insuffisantes |
 | `pip install -e ".[geo]"` puis `python ../data/prepare/fetch_osm.py` | Instantané OSM : routes, limites, lieux |
 | `python ../data/prepare/fetch_open_buildings.py` | Bâtiments Open Buildings (URL à vérifier, voir le script) |
 

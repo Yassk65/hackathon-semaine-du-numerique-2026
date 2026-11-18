@@ -216,3 +216,18 @@ main { display: flex; flex-direction: column; min-width: 0; overflow: auto; }
 .pareto-legende .anneau { border: 2px solid #111827; }
 .pareto-legende .vide { border: 2px solid #6b7280; background: #fff; }
 .pareto circle[tabindex] { cursor: pointer; outline: none; }
+.evt-panel .evt-bloc { display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+.evt-panel .evt-bloc:last-of-type { border-bottom: 0; }
+.evt-panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; }
+.evt-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.evt-ligne small { color: var(--muted); }
+.evt-compteur { display: inline-flex; align-items: center; gap: 6px; }
+.evt-compteur button { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; font-weight: 700; }
+.evt-compteur b { min-width: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.evt-case { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; }
+.evt-champ { display: grid; gap: 3px; font-size: 12px; font-weight: 600; }
+.evt-champ input { font-weight: 400; }
+.evt-panel details summary { cursor: pointer; font-size: 12px; color: var(--primary); }
+.evt-panel button.active { background: #b91c1c; color: #fff; }
+.mode-carte { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 3; margin: 0; background: #111827;
+  color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 13px; box-shadow: 0 4px 14px #0003; }

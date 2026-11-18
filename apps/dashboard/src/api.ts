@@ -170,6 +170,7 @@ export interface Plan {
   indicateurs: Indicateurs
   controles: Controle[]
   difference?: { plan_precedent: number; conserves: number; ajoutes: number; retires: number; part_conservee: number } | null
+  surcharges?: Record<string, unknown> | null
 }
 
 export const apiPlan = {
@@ -255,5 +256,37 @@ export const apiIA = {
   }),
   appliquer: (scenario: string, surcharges: Record<string, unknown>) => get<Plan>('/api/plan/calculer', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario, surcharges }),
+  }),
+}
+
+// ------------------------------------------------------------------ événements en direct
+
+export interface TypeCamion { type: string; nombre: number; en_panne: number; capacite_t: number; cout_km_fcfa: number; cout_jour_fcfa: number }
+export interface QuartierAjoute { nom: string; population: number; polygone: [number, number][] }
+/** Sous-ensemble des paramètres utile aux événements (le reste est transmis tel quel). */
+export interface ParametresBase {
+  flotte: { types: TypeCamion[] }
+  reseau: { saison: 'seche' | 'pluies'; fermer_non_revetu_pluies: boolean; troncons_fermes: number[] }
+  quartiers_ajoutes: QuartierAjoute[]
+  budget: { mensuel_fcfa: number }
+  points_regroupement: { nb_max: number }
+  frequences: { vidage_points_jours: number }
+}
+export interface Troncon {
+  way_id: number
+  longueur_m: number
+  revetu: boolean
+  revetement_deduit: boolean
+  classe: string | null
+  distance_m?: number
+  geometrie: { type: 'MultiLineString'; coordinates: [number, number][][] }
+}
+
+export const apiEvenements = {
+  parametres: (scenario: string) => get<ParametresBase>(`/api/parametres?scenario=${encodeURIComponent(scenario)}`),
+  troncon: (lon: number, lat: number) => get<Troncon>(`/api/reseau/troncon?lon=${lon}&lat=${lat}`),
+  calculer: (scenario: string, surcharges: Record<string, unknown>) => get<Plan>('/api/plan/calculer', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scenario, surcharges: Object.keys(surcharges).length ? surcharges : null }),
   }),
 }

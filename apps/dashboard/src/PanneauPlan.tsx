@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { apiPlan, type Plan } from './api'
+import { apiEvenements, type Plan } from './api'
 import type { CouchesPlan } from './Carte'
 import { date, Icon, lib, nombre } from './ui'
 
 interface Props {
   plan: Plan | null
   scenario: string
+  surcharges: Record<string, unknown>
+  nbEvenements: number
+  evenementsEnAttente: boolean
   surNouveauPlan: (plan: Plan) => void
   jour: number
   choisirJour: (jour: number) => void
@@ -15,7 +18,8 @@ interface Props {
 
 const millions = (fcfa: number) => nombre(Math.round(fcfa / 1e5) / 10) + ' M FCFA'
 
-export function PanneauPlan({ plan, scenario, surNouveauPlan, jour, choisirJour, couches, changerCouches }: Props) {
+export function PanneauPlan({ plan, scenario, surcharges, nbEvenements, evenementsEnAttente, surNouveauPlan, jour, choisirJour,
+  couches, changerCouches }: Props) {
   const [enCours, setEnCours] = useState(false)
   const [ecoule, setEcoule] = useState(0)
   const [erreur, setErreur] = useState('')
@@ -32,7 +36,7 @@ export function PanneauPlan({ plan, scenario, surNouveauPlan, jour, choisirJour,
     setEcoule(0)
     setErreur('')
     try {
-      surNouveauPlan(await apiPlan.calculer(scenario))
+      surNouveauPlan(await apiEvenements.calculer(scenario, surcharges))
     } catch (e) {
       setErreur(e instanceof Error ? e.message : String(e))
     } finally {
@@ -57,7 +61,8 @@ export function PanneauPlan({ plan, scenario, surNouveauPlan, jour, choisirJour,
   return <section className="plan-panel">
     <div className="between"><h2>Plan de collecte</h2>{plan && <span className="badge estimee">Estimé</span>}</div>
     <button className="primary wide" disabled={enCours} onClick={() => void recalculer()} aria-busy={enCours}>
-      <Icon name="scenarios" />{enCours ? `Recalcul en cours… ${ecoule} s` : `Recalculer · ${lib(scenario)}`}
+      <Icon name="scenarios" />{enCours ? `Recalcul en cours… ${ecoule} s`
+        : `Recalculer · ${lib(scenario)}${nbEvenements ? ` + ${nbEvenements} événement(s)` : ''}`}
     </button>
     {enCours && <progress max={30} value={Math.min(ecoule, 30)} aria-label="Avancement estimé du recalcul" />}
     {erreur && <p className="notice error" role="alert">Recalcul impossible · {erreur}</p>}
@@ -65,6 +70,8 @@ export function PanneauPlan({ plan, scenario, surNouveauPlan, jour, choisirJour,
       organiser les tournées.</p>}
     {plan && i && <>
       <p className="note">Plan n°{plan.id} · <b>{plan.nom}</b> · {date(plan.calcule_le)} · calculé en {nombre(plan.duree_s)} s</p>
+      {evenementsEnAttente && !perime && <p className="notice error">Des événements saisis ne sont pas encore dans ce plan :
+        recalculez pour les appliquer.</p>}
       {perime && <p className="notice error">Le plan affiché correspond au scénario « {lib(plan.scenario)} ». Recalculez
         pour appliquer « {lib(scenario)} ».</p>}
 

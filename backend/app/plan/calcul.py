@@ -81,6 +81,24 @@ def calculer(
     dem = dm.estimer(params, r, per, zones)
     t = top("demande", t)
 
+    # IA 8.1 : demande anticipée (dépôts sauvages prédits). Utilisée UNIQUEMENT si un modèle LightGBM
+    # validé existe : le repli « densité » ne ferait que recompter la population déjà dans la demande.
+    info_prediction: dict = {"utilisee": False}
+    if params.ia.active and params.ia.prediction_depots and cx is not None:
+        try:
+            from app.ai.prediction import predire
+
+            pred = predire(params, dem, cx, reseau=r, plan=precedent)
+            info_prediction = {"methode": pred["methode"], "donnees_entrainement": pred["donnees_entrainement"],
+                               "avertissement": pred.get("avertissement", ""), "utilisee": False}
+            if pred["methode"] == "lightgbm":
+                anticipe = np.asarray(pred["volume_m3_j"], dtype=float) * params.abonnement.taux_initial
+                dem.volume_precollecte_m3_j = dem.volume_precollecte_m3_j + anticipe
+                info_prediction.update(utilisee=True, volume_anticipe_m3_j=round(float(anticipe.sum()), 1))
+        except Exception as e:  # noqa: BLE001 — l'IA ne doit jamais empêcher le calcul du plan
+            info_prediction = {"utilisee": False, "erreur": str(e)[:200]}
+    t = top("ia_prediction", t)
+
     prec_points = [(p["lon"], p["lat"]) for p in (precedent or {}).get("points", [])]
     supplementaires: list[tuple[float, float]] = []
     if params.ia.active and params.ia.candidats_clustering:
@@ -226,7 +244,7 @@ def calculer(
         "calcule_le": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "duree_s": duree,
         "chrono_s": chrono,
-        "ia": {"candidats_supplementaires": len(supplementaires),
+        "ia": {"prediction_depots": info_prediction, "candidats_supplementaires": len(supplementaires),
                "points_issus_de_l_ia": sum(1 for j in pl.ouverts if cands.nom[j].startswith("IA"))},
         "solveurs": {
             "placement": sorted({z.solveur for z in pl.zones}),

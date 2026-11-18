@@ -102,3 +102,21 @@ def test_plan_relu_avec_ses_surcharges(reseau, tmp_path):
         d = c.get("/api/ia/diagnostic", params={"plan_id": plan["id"]}).json()
         flotte_reduite = next(k for k in d["constats"] if k["code"] == "FLOTTE_REDUITE")
         assert "(6/30 disponibles)" in flotte_reduite["message"], "les 2 camions loués doivent être comptés"
+
+
+def test_prediction_non_utilisee_sans_modele_entraine(reseau, tmp_path, monkeypatch):
+    """Sans modèle LightGBM validé, le repli « densité » n'est PAS ajouté à la demande (double comptage)."""
+    from app import config, db
+
+    monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "cache")
+    cx = db.connecter(tmp_path / "p.sqlite")
+    plan = calcul.calculer(params(), "test", cx, reseau_=reseau)
+    info = plan["ia"]["prediction_depots"]
+    assert info["utilisee"] is False
+    assert info.get("methode") == "repli_densite" or "erreur" in info
+
+
+def test_route_prediction_montee(reseau, tmp_path):
+    app = create_app(chemin_db=tmp_path / "r.sqlite", params=params(), dossier_photos=tmp_path / "ph", reseau=reseau)
+    chemins = set(app.openapi()["paths"])  # FastAPI ≥ 0.16x regroupe les routeurs inclus : passer par OpenAPI
+    assert "/api/ia/prediction/mailles" in chemins and "/api/ia/prediction/entrainer" in chemins

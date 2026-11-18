@@ -26,18 +26,24 @@ interface Props {
   plan?: Plan | null
   jour?: number
   couches?: CouchesPlan
+  /** Événements en direct : routes fermées, quartiers ajoutés, brouillon de polygone (propriété `role`). */
+  evenements?: FeatureCollection | null
+  /** Si défini, un clic sur la carte appelle ce gestionnaire au lieu d'ouvrir les fiches. */
+  surClic?: ((lon: number, lat: number) => void) | null
 }
 
 const VIDE: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
-export function Carte({ arrondissements, signalements, plan = null, jour = 0, couches }: Props) {
+export function Carte({ arrondissements, signalements, plan = null, jour = 0, couches, evenements = null, surClic = null }: Props) {
+  const clic = useRef<Props['surClic']>(null)
+  clic.current = surClic
   const conteneur = useRef<HTMLDivElement>(null)
   const carte = useRef<CarteML | null>(null)
   const prete = useRef(false)
   const [indisponible, setIndisponible] = useState(false)
   const [fondIndisponible, setFondIndisponible] = useState(false)
-  const donnees = useRef<Props>({ arrondissements, signalements, plan, jour, couches })
-  donnees.current = { arrondissements, signalements, plan, jour, couches }
+  const donnees = useRef<Props>({ arrondissements, signalements, plan, jour, couches, evenements })
+  donnees.current = { arrondissements, signalements, plan, jour, couches, evenements }
 
   useEffect(() => {
     if (!conteneur.current) return
@@ -133,6 +139,28 @@ export function Carte({ arrondissements, signalements, plan = null, jour = 0, co
         layout: { 'text-field': ['get', 'nom'], 'text-size': 12, 'text-offset': [0, 1.4], 'text-anchor': 'top' },
         paint: { 'text-color': '#111827', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
       })
+      m.addSource('evenements', { type: 'geojson', data: VIDE })
+      m.addLayer({
+        id: 'evt-quartiers', type: 'fill', source: 'evenements', filter: ['==', ['get', 'role'], 'quartier'],
+        paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.18 },
+      })
+      m.addLayer({
+        id: 'evt-contours', type: 'line', source: 'evenements',
+        filter: ['in', ['get', 'role'], ['literal', ['quartier', 'brouillon']]],
+        paint: { 'line-color': '#b45309', 'line-width': 2, 'line-dasharray': [2, 1.5] },
+      })
+      m.addLayer({
+        id: 'evt-routes', type: 'line', source: 'evenements', filter: ['==', ['get', 'role'], 'route'],
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#b91c1c', 'line-width': 5, 'line-opacity': 0.9, 'line-dasharray': [1.2, 1] },
+      })
+      m.addLayer({
+        id: 'evt-sommets', type: 'circle', source: 'evenements', filter: ['==', ['get', 'role'], 'sommet'],
+        paint: { 'circle-radius': 5, 'circle-color': '#b45309', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
+      })
+      m.on('click', (e) => {
+        if (clic.current) clic.current(e.lngLat.lng, e.lngLat.lat)
+      })
       const popup = (e: maplibregl.MapLayerMouseEvent, lignes: [string, string?][]) => {
         const content = document.createElement('div')
         for (const [texte, classe] of lignes) {
@@ -144,6 +172,7 @@ export function Carte({ arrondissements, signalements, plan = null, jour = 0, co
         new maplibregl.Popup({ maxWidth: '300px' }).setLngLat(e.lngLat).setDOMContent(content).addTo(m)
       }
       m.on('click', 'plan-points', (e: maplibregl.MapLayerMouseEvent) => {
+        if (clic.current) return
         const p = e.features?.[0]?.properties
         if (!p) return
         popup(e, [['Point de regroupement ' + p.id, 'titre'], ['Zone · ' + p.zone],
@@ -153,21 +182,24 @@ export function Carte({ arrondissements, signalements, plan = null, jour = 0, co
           [p.nouveau === true || p.nouveau === 'true' ? 'Nouveau par rapport au plan précédent' : 'Origine : estimée', 'note']])
       })
       m.on('click', 'plan-tournees', (e: maplibregl.MapLayerMouseEvent) => {
+        if (clic.current) return
         const p = e.features?.[0]?.properties
         if (!p) return
         popup(e, [['Camion ' + p.camion, 'titre'], [p.voyages + ' voyage(s) · ' + nombre(p.charge_t) + ' t collectées'],
           [nombre(p.km) + ' km · ' + nombre(p.duree_h) + ' h de travail'], [nombre(p.cout_fcfa) + ' FCFA']])
       })
       m.on('click', 'plan-non-servis', (e: maplibregl.MapLayerMouseEvent) => {
+        if (clic.current) return
         const p = e.features?.[0]?.properties
         if (!p) return
         popup(e, [['Besoin non servi', 'titre'], [p.raison], [p.detail ?? '']])
       })
       for (const couche of ['plan-points', 'plan-tournees', 'plan-non-servis']) {
-        m.on('mouseenter', couche, () => (m.getCanvas().style.cursor = 'pointer'))
-        m.on('mouseleave', couche, () => (m.getCanvas().style.cursor = ''))
+        m.on('mouseenter', couche, () => (m.getCanvas().style.cursor = clic.current ? 'crosshair' : 'pointer'))
+        m.on('mouseleave', couche, () => (m.getCanvas().style.cursor = clic.current ? 'crosshair' : ''))
       }
       m.on('click', 'sig', (e: maplibregl.MapLayerMouseEvent) => {
+        if (clic.current) return
         const p = e.features?.[0]?.properties
         if (!p) return
         const motifs = JSON.parse(p.motifs ?? '[]') as { code: string; message: string }[]
@@ -187,8 +219,8 @@ export function Carte({ arrondissements, signalements, plan = null, jour = 0, co
         for (const motif of motifs) add('p', lib(motif.code) + ' · ' + motif.message)
         new maplibregl.Popup({ maxWidth: '300px' }).setLngLat(e.lngLat).setDOMContent(content).addTo(m)
       })
-      m.on('mouseenter', 'sig', () => (m.getCanvas().style.cursor = 'pointer'))
-      m.on('mouseleave', 'sig', () => (m.getCanvas().style.cursor = ''))
+      m.on('mouseenter', 'sig', () => (m.getCanvas().style.cursor = clic.current ? 'crosshair' : 'pointer'))
+      m.on('mouseleave', 'sig', () => (m.getCanvas().style.cursor = clic.current ? 'crosshair' : ''))
       prete.current = true
       appliquer(m, donnees.current)
     })
@@ -197,8 +229,13 @@ export function Carte({ arrondissements, signalements, plan = null, jour = 0, co
   }, [])
 
   useEffect(() => {
-    if (carte.current && prete.current) appliquer(carte.current, { arrondissements, signalements, plan, jour, couches })
-  }, [arrondissements, signalements, plan, jour, couches])
+    if (carte.current && prete.current) appliquer(carte.current, { arrondissements, signalements, plan, jour, couches, evenements })
+  }, [arrondissements, signalements, plan, jour, couches, evenements])
+
+  useEffect(() => {
+    const canvas = carte.current?.getCanvas()
+    if (canvas) canvas.style.cursor = surClic ? 'crosshair' : ''
+  }, [surClic])
 
   return <><div ref={conteneur} className="carte" aria-label="Carte de Ouagadougou" />
     {(indisponible || fondIndisponible) && <p className="map-error" role="status">{indisponible
@@ -209,6 +246,7 @@ export function Carte({ arrondissements, signalements, plan = null, jour = 0, co
 function appliquer(m: CarteML, d: Props) {
   const fixer = (id: string, data: FeatureCollection) => (m.getSource(id) as GeoJSONSource | undefined)?.setData(data)
   fixer('arrondissements', d.arrondissements ?? VIDE)
+  fixer('evenements', d.evenements ?? VIDE)
   fixer('signalements', d.signalements ?? VIDE)
   const c = d.couches ?? { points: true, tournees: true, nonServis: true }
   const plan = d.plan

@@ -25,6 +25,9 @@ from app.plan.candidats import Candidats
 from app.plan.demande import Demande
 
 ECHELLE_L = 1000  # m³ → litres (entiers pour CP-SAT)
+# Sous ce budget par zone, CP-SAT n'a pas le temps de faire mieux que le glouton (construire le modèle coûte
+# déjà plusieurs secondes) : on garde le glouton. CP-SAT s'active avec un budget plus large (optimisation.duree_max_s).
+BUDGET_MIN_CPSAT_S = 2.0
 
 
 @dataclass
@@ -108,7 +111,7 @@ def _resoudre_zone(nom: str, vol: np.ndarray, paires: list[tuple[int, int, float
 
     t0 = time.perf_counter()
     ouverts_g, affect_g = _glouton(vol, paires, cands, cap, k, precedent)
-    if duree_max <= 0 or not paires:
+    if duree_max < BUDGET_MIN_CPSAT_S or not paires:
         return ResultatZone(nom, "glouton", ouverts_g, affect_g, k, time.perf_counter() - t0)
     # CP-SAT seulement là où il peut changer quelque chose : une demande atteignable reste non servie.
     atteignables = {i for i, _, _ in paires}

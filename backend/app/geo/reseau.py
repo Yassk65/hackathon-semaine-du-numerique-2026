@@ -239,6 +239,51 @@ class Reseau:
                     out[(s_, c)] = noeuds[::-1]
         return out
 
+    # ------------------------------------------------------------------ tronçons (événements « route fermée »)
+
+    @cached_property
+    def _arbre_aretes(self) -> cKDTree:
+        xy = self._xy
+        return cKDTree((xy[self.u] + xy[self.v]) / 2)
+
+    def troncon_proche(self, lon: float, lat: float, distance_max_m: float = 150.0) -> dict | None:
+        """Voie OSM la plus proche d'un clic : identifiant, distance, géométrie complète de la voie."""
+        p = self._vers_xy([lon], [lat])[0]
+        k = min(40, self.m)
+        _, candidats = self._arbre_aretes.query(p, k=k)
+        meilleur, d_min = None, math.inf
+        xy = self._xy
+        for e in np.atleast_1d(candidats):
+            a, b = xy[self.u[e]], xy[self.v[e]]
+            ab = b - a
+            t = float(np.clip(np.dot(p - a, ab) / max(float(np.dot(ab, ab)), 1e-9), 0, 1))
+            d = float(np.linalg.norm(p - (a + t * ab)))
+            if d < d_min:
+                meilleur, d_min = int(e), d
+        if meilleur is None or d_min > distance_max_m:
+            return None
+        return {**self.troncon(int(self.way_id[meilleur])), "distance_m": round(d_min, 1)}
+
+    def troncon(self, way_id: int) -> dict:
+        arcs = np.flatnonzero(self.way_id == way_id)
+        vus, lignes, longueur = set(), [], 0.0
+        for e in arcs:
+            cle = (min(self.u[e], self.v[e]), max(self.u[e], self.v[e]))
+            if cle in vus:
+                continue
+            vus.add(cle)
+            longueur += float(self.longueur_m[e])
+            lignes.append([[round(float(self.lon[n]), 6), round(float(self.lat[n]), 6)] for n in (self.u[e], self.v[e])])
+        e0 = int(arcs[0]) if len(arcs) else None
+        return {
+            "way_id": int(way_id),
+            "longueur_m": round(longueur),
+            "revetu": bool(e0 is not None and self.revetement[e0] == REVETU),
+            "revetement_deduit": bool(e0 is not None and self.origine_revetement[e0] == REVETEMENT_DEDUIT),
+            "classe": CLASSES[int(self.classe[e0])] if e0 is not None and self.classe is not None else None,
+            "geometrie": {"type": "MultiLineString", "coordinates": lignes},
+        }
+
     # ------------------------------------------------------------------ résumé
 
     def resume(self) -> dict:

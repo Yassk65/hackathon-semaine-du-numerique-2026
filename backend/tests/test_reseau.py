@@ -85,3 +85,19 @@ def test_classement_revetement():
     assert classer_revetement(None, "primary") == (REVETU, REVETEMENT_DEDUIT)
     assert classer_revetement(None, "residential") == (NON_REVETU, REVETEMENT_DEDUIT)
     assert classer_revetement(["unpaved", "asphalt"], "track") == (NON_REVETU, REVETEMENT_SOURCE_OSM)
+
+
+def test_troncon_le_plus_proche_d_un_clic():
+    r = _reseau()
+    # Clic à mi-chemin entre les nœuds 0 et 1 (voie 10), légèrement décalé.
+    t = r.troncon_proche((-1.53 + -1.52) / 2, 12.3702)
+    assert t["way_id"] == 10 and t["revetu"] is True and t["distance_m"] < 50
+    assert t["geometrie"]["type"] == "MultiLineString" and len(t["geometrie"]["coordinates"]) == 1
+    assert r.troncon_proche(-1.0, 13.0) is None  # trop loin de tout
+
+
+def test_fermer_le_troncon_clique_le_retire_du_graphe():
+    r = _reseau()
+    t = r.troncon_proche((-1.53 + -1.52) / 2, 12.3702)
+    p = _p(troncons_fermes=[t["way_id"]])
+    assert r.distances_m([0], [1], p)[0, 0] > 1000  # détour obligatoire

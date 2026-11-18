@@ -333,11 +333,34 @@ def create_app(
             raise HTTPException(409, "Arbitrage IA désactivé dans les paramètres (ia.arbitrage_crise)")
         return arbitrer(p, plan, arr(p), jours=demande.jours)
 
+    # ------------------------------------------------------------------ réseau : tronçons (événements en direct)
+
+    @app.get("/api/reseau/troncon")
+    def troncon_proche(lon: float, lat: float) -> dict:
+        """Voie OSM la plus proche d'un clic sur la carte (pour la fermer en direct)."""
+        t = _reseau_app().troncon_proche(lon, lat)
+        if t is None:
+            raise HTTPException(404, "Aucune voie à moins de 150 m de ce point")
+        return t
+
+    @app.get("/api/reseau/troncons")
+    def troncons(ids: str = Query(..., description="Identifiants de voies OSM séparés par des virgules")) -> dict:
+        r = _reseau_app()
+        features = []
+        for brut in ids.split(","):
+            if brut.strip().lstrip("-").isdigit():
+                t = r.troncon(int(brut))
+                if t["geometrie"]["coordinates"]:
+                    features.append({"type": "Feature", "geometry": t.pop("geometrie"), "properties": t})
+        return {"type": "FeatureCollection", "features": features}
+
     # ------------------------------------------------------------------ exports de données ouvertes (tâche Codex n°1)
 
     from app.api import exports
+    from app.api import prediction as routes_prediction
 
     app.include_router(exports.router)
+    app.include_router(routes_prediction.router)  # IA 8.1 (tâche Codex n°2)
 
     # ------------------------------------------------------------------ paramètres / zone
 

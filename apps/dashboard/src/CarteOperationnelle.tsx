@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FeatureCollection } from 'geojson'
-import { api, type Plan, type Signalements } from './api'
+import { api, apiEvenements, type ParametresBase, type Plan, type Signalements } from './api'
 import { Carte, COULEURS_STATUT, type CouchesPlan } from './Carte'
+import { AUCUN_EVENEMENT, type Evenements, geometries, nombreEvenements, surcharges } from './evenements'
+import { type ModeCarte, PanneauEvenements } from './PanneauEvenements'
 import { PanneauIA } from './PanneauIA'
 import { PanneauPlan } from './PanneauPlan'
 import { Icon, lib, nombre } from './ui'
@@ -18,6 +20,35 @@ interface Props {
 }
 export function CarteOperationnelle({ zones, signalements, scenarios, scenario, choisir, recharger, plan, surNouveauPlan }: Props) {
   const [jour, setJour] = useState(0)
+  const [base, setBase] = useState<ParametresBase | null>(null)
+  const [evts, setEvts] = useState<Evenements>(AUCUN_EVENEMENT)
+  const [mode, setMode] = useState<ModeCarte>('aucun')
+  const [messageEvt, setMessageEvt] = useState('')
+  useEffect(() => {
+    let actif = true
+    apiEvenements.parametres(scenario).then(b => { if (actif) setBase(b) }).catch(() => { if (actif) setBase(null) })
+    return () => { actif = false }
+  }, [scenario])
+  const surch = useMemo(() => surcharges(evts, base), [evts, base])
+  const geo = useMemo(() => geometries(evts), [evts])
+  const nEvts = nombreEvenements(evts, base)
+  const enAttente = nEvts > 0 && (!plan || plan.scenario !== scenario
+    || JSON.stringify(plan.surcharges ?? {}) !== JSON.stringify(surch))
+  async function cliquer(lon: number, lat: number) {
+    if (mode === 'quartier') {
+      setEvts(e => ({ ...e, brouillon: [...e.brouillon, [lon, lat]] }))
+      return
+    }
+    try {
+      const t = await apiEvenements.troncon(lon, lat)
+      setEvts(e => e.routes.some(r => r.way_id === t.way_id)
+        ? { ...e, routes: e.routes.filter(r => r.way_id !== t.way_id) }
+        : { ...e, routes: [...e.routes, t] })
+      setMessageEvt(`Voie ${t.way_id} (${Math.round(t.longueur_m)} m) ajoutée ou retirée des routes fermées.`)
+    } catch (err) {
+      setMessageEvt(err instanceof Error ? err.message : String(err))
+    }
+  }
   const [couches, setCouches] = useState<CouchesPlan>({ points: true, tournees: true, nonServis: true })
   const [points, setPoints] = useState(true)
   const [limites, setLimites] = useState(true)
@@ -39,7 +70,10 @@ export function CarteOperationnelle({ zones, signalements, scenarios, scenario, 
   }
   return <div className="map-workspace">
     <Carte arrondissements={limites ? zones ?? null : null} signalements={points ? signalements ?? null : null}
-      plan={plan} jour={jour} couches={couches} />
+      plan={plan} jour={jour} couches={couches} evenements={geo} surClic={mode === 'aucun' ? null : (lon, lat) => void cliquer(lon, lat)} />
+    {mode !== 'aucun' && <p className="mode-carte" role="status">{mode === 'route'
+      ? 'Mode « route fermée » : cliquez sur une voie (un second clic la rouvre).'
+      : 'Mode « nouveau quartier » : cliquez les sommets, puis « Ajouter le quartier ».'}</p>}
     <section className="map-panel panel">
       <div className="between"><h1>Carte opérationnelle</h1><button className="icon-button" aria-expanded={ouvert} aria-label={ouvert ? 'Réduire le panneau' : 'Afficher le panneau'} onClick={() => setOuvert(!ouvert)}><Icon name="layers" /></button></div>
       {ouvert && <>
@@ -53,7 +87,10 @@ export function CarteOperationnelle({ zones, signalements, scenarios, scenario, 
         <input ref={input} type="file" hidden accept=".geojson,.json,application/geo+json" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importer(f) }} />
         <button className="primary wide" disabled={busy} onClick={() => input.current?.click()}><Icon name="upload" />{busy ? 'Import en cours…' : 'Importer un GeoJSON'}</button>
         {bilan && <p className="notice" role="status">{bilan}</p>}
-        <PanneauPlan plan={plan} scenario={scenario} surNouveauPlan={p => { setJour(0); surNouveauPlan(p) }} jour={jour}
+        <PanneauEvenements base={base} evenements={evts} changer={setEvts} mode={mode} choisirMode={setMode}
+          message={messageEvt} enAttente={enAttente} />
+        <PanneauPlan plan={plan} scenario={scenario} surcharges={surch} nbEvenements={nEvts} evenementsEnAttente={enAttente}
+          surNouveauPlan={p => { setJour(0); setMode('aucun'); surNouveauPlan(p) }} jour={jour}
           choisirJour={setJour} couches={couches} changerCouches={setCouches} />
         <PanneauIA plan={plan} surNouveauPlan={p => { setJour(0); surNouveauPlan(p) }} />
       </>}
